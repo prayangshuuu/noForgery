@@ -1,0 +1,38 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_ABI_PATH = Path(__file__).parent / "abi" / "NoForgery.json"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="NF_", env_file=".env", extra="ignore")
+
+    database_url: str = "sqlite:///./noforgery.db"
+    rpc_url: str = "http://127.0.0.1:8545"
+    chain_id: int = 31337
+    contract_address: str = ""
+    abi_path: Path = DEFAULT_ABI_PATH
+    admin_private_key: SecretStr = SecretStr("")
+    admin_token: SecretStr = SecretStr("")
+    master_key: SecretStr = SecretStr("")
+    issuer_fund_wei: int = 10**18
+    public_base_url: str = "http://localhost:8000"
+    ollama_url: str = ""
+    ollama_model: str = "gemma2:9b"
+    max_upload_mb: int = 10
+    rate_limit: str = "30/minute"
+    log_level: str = "INFO"
+
+    def verify_url(self, hash_: str) -> str:
+        return f"{self.public_base_url.rstrip('/')}/v/{hash_}"
+
+    def qr_url(self, hash_: str) -> str:
+        return f"{self.public_base_url.rstrip('/')}/api/qr/{hash_}.png"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

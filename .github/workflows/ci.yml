@@ -55,6 +55,16 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Hardhat (for e2e tests)
+        working-directory: .
+        run: npm ci
+      - name: Compile contracts
+        working-directory: contracts
+        run: npx hardhat compile
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -65,5 +75,9 @@ jobs:
         run: ruff check .
       - name: Ruff format
         run: ruff format --check .
-      - name: Pytest
+      - name: Alembic migrations (fresh SQLite)
+        run: alembic upgrade head
+        env:
+          NF_DATABASE_URL: sqlite:///./ci.db
+      - name: Pytest (unit + e2e against Hardhat)
         run: pytest -q
