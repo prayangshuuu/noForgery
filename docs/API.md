@@ -187,5 +187,67 @@ This is the ERC-721 `tokenURI` target. It **never includes the holder name**.
 
 Returns a QR code that encodes `{NF_PUBLIC_BASE_URL}/v/{hash}`.
 
-> Forensics fields (Phase 4), HTML routes (Phase 5), `/health` and the rate-limit and
+## Forensics
+
+Rule-based PDF checks run:
+
+- at **issuance**, always
+- at **verify by file**, only when the status is `not_found`
+
+The `forensics` object:
+
+```json
+{
+  "risk": "medium",
+  "findings": [
+    {
+      "id": "incremental_saves",
+      "severity": "medium",
+      "detail": "2 %%EOF markers: the file was modified and re-saved 1 time(s) after it was first written"
+    }
+  ],
+  "ai": null
+}
+```
+
+| Finding id          | Severity | Signal                                                                                       |
+| ------------------- | -------- | -------------------------------------------------------------------------------------------- |
+| `incremental_saves` | medium   | More than one `%%EOF` in the raw bytes (counted before parsing)                              |
+| `parse_failure`     | high     | pypdf cannot read the file                                                                   |
+| `mod_after_create`  | low      | `ModDate` is more than 60 s after `CreationDate`                                             |
+| `editing_producer`  | medium   | Producer or Creator matches `NF_FORENSICS_EDIT_TOOLS`. Acrobat and Word are not on the list. |
+| `image_only_pages`  | low      | A page has images but no text layer                                                          |
+
+**Risk** is `high` if there is any high finding or at least 2 medium findings, `medium` for
+exactly 1 medium finding, and `low` otherwise. Only the rules set the risk.
+
+**`ai`** is one of:
+
+- `null`: not run
+- `{"status": "disabled"}`: `NF_OLLAMA_URL` is empty
+- `{"status": "unavailable"}`: error, timeout or invalid output
+- `{"status": "ok", "advisory": true, "model": "gemma2:9b", "concerns": [{"field", "issue"}], "summary": "…"}`
+
+The AI result never changes `risk` or `status`.
+
+### Issuance gate
+
+When `risk == "high"` and `force` is not `true`, `POST /api/credentials` returns **422**:
+
+```json
+{
+  "detail": "High tampering risk: this file looks modified. Check it, then resend with force=true to issue anyway.",
+  "forensics": { "risk": "high", "findings": [ ... ], "ai": null }
+}
+```
+
+With `force=true` the credential is issued, `forced: true` is stored and returned, and the
+full `forensics` is kept on the record. The AI review runs at issuance only when it is enabled.
+
+### Verify
+
+`POST /api/verify` with `ai=true` adds the AI review to the `not_found` forensics. AI never runs
+unless it is requested. For `valid`, `revoked` and `issuer_revoked`, `forensics` is `null`.
+
+> HTML routes (Phase 5), `/health` and the rate-limit and
 > upload errors (Phase 6) are added in those phases.

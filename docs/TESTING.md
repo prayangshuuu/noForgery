@@ -41,6 +41,31 @@ and approvals, interface ids, revocation rights, and issuer removal and restorat
   cross-issuer revoke, key rotation, encryption at rest, metadata without the holder name, QR,
   invalid input
 
+## Forensics and AI tests
+
+- `tests/pdfs.py` generates every fixture in code with pypdf, so there are no binary files:
+  - a clean PDF with a text layer
+  - a real incremental save (`PdfWriter(incremental=True)`)
+  - editing-tool Producer and Creator values
+  - shifted ModDate
+  - an image-only page
+  - truncated and garbage files
+  - a broken file with two `%%EOF` markers
+- `tests/test_forensics.py` has a positive and a negative test for each rule, plus risk
+  aggregation, a configurable tool list, malformed dates, and a check that `to_dict` excludes
+  extracted text.
+- `tests/test_ai.py` mocks Ollama with `httpx.MockTransport` by monkeypatching
+  `app.services.ai._client`. It covers valid JSON, invalid JSON, a schema mismatch, HTTP 500,
+  a timeout, the disabled state, fence escaping, and "AI says authentic" leaving the risk
+  unchanged. No test ever reaches a real Ollama.
+- `tests/test_e2e_forensics.py`, against the live chain, covers:
+  - a high-risk file returns 422
+  - `force=true` returns 201 with `forced` stored
+  - medium risk is not blocked
+  - `not_found` verify includes forensics
+  - `valid` verify does not
+  - an AI verdict cannot change the status
+
 ## pre-commit
 
 ```bash

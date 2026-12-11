@@ -220,30 +220,31 @@ Full request and response shapes live in `docs/API.md`.
 
 ## 8. Environment variables
 
-| Variable                          | Used by   | Default (dev)                         | Notes                                                    |
-| --------------------------------- | --------- | ------------------------------------- | -------------------------------------------------------- |
-| `NF_DATABASE_URL`                 | backend   | `sqlite:///./noforgery.db`            | Postgres in Docker                                       |
-| `NF_RPC_URL`                      | backend   | `http://127.0.0.1:8545`               | Amoy RPC in staging                                      |
-| `NF_CHAIN_ID`                     | backend   | `31337`                               | `80002` for Amoy                                         |
-| `NF_CONTRACT_ADDRESS`             | backend   | from `app/abi/NoForgery.json`         | Optional override                                        |
-| `NF_ABI_PATH`                     | backend   | `app/abi/NoForgery.json`              | Deployment file written by `deploy.js`                   |
-| `NF_ADMIN_PRIVATE_KEY`            | backend   | —                                     | Holds `DEFAULT_ADMIN_ROLE`; funds issuers. **Secret**    |
-| `NF_ADMIN_TOKEN`                  | backend   | —                                     | Admin API token. **Secret**                              |
-| `NF_MASTER_KEY`                   | backend   | —                                     | Fernet key (comma-separated for rotation). **Secret**    |
-| `NF_ISSUER_FUND_WEI`              | backend   | `1000000000000000000`                 | Funding per new issuer wallet                            |
-| `NF_PUBLIC_BASE_URL`              | backend   | `http://localhost:8000`               | Used in QR codes and verify URLs                         |
-| `NF_OLLAMA_URL`                   | backend   | empty (AI disabled)                   | e.g. `http://ollama:11434`                               |
-| `NF_OLLAMA_MODEL`                 | backend   | `gemma2:9b`                           |                                                          |
-| `NF_MAX_UPLOAD_MB`                | backend   | `10`                                  | Phase 6                                                  |
-| `NF_RATE_LIMIT`                   | backend   | `30/minute`                           | Phase 6                                                  |
-| `NF_LOG_LEVEL`                    | backend   | `INFO`                                |                                                          |
-| `HARDHAT_OFFLINE_SOLC`            | contracts | unset                                 | `1` → use npm `solc@0.8.24`                              |
-| `HARDHAT_RPC_URL`                 | contracts | `http://127.0.0.1:8545`               | URL of the `localhost` network (tests use a random port) |
-| `NF_ADMIN_ADDRESS` / `NF_ABI_OUT` | contracts | deployer / backend abi path           | Deploy script options                                    |
-| `NF_METADATA_BASE_URI`            | contracts | `http://localhost:8000/api/metadata/` | Constructor `baseURI`                                    |
-| `AMOY_RPC_URL`                    | contracts | —                                     | Phase 6                                                  |
-| `DEPLOYER_PRIVATE_KEY`            | contracts | —                                     | Amoy deployer. **Secret**                                |
-| `POLYGONSCAN_API_KEY`             | contracts | —                                     | Contract verification                                    |
+| Variable                          | Used by   | Default (dev)                         | Notes                                                                |
+| --------------------------------- | --------- | ------------------------------------- | -------------------------------------------------------------------- |
+| `NF_DATABASE_URL`                 | backend   | `sqlite:///./noforgery.db`            | Postgres in Docker                                                   |
+| `NF_RPC_URL`                      | backend   | `http://127.0.0.1:8545`               | Amoy RPC in staging                                                  |
+| `NF_CHAIN_ID`                     | backend   | `31337`                               | `80002` for Amoy                                                     |
+| `NF_CONTRACT_ADDRESS`             | backend   | from `app/abi/NoForgery.json`         | Optional override                                                    |
+| `NF_ABI_PATH`                     | backend   | `app/abi/NoForgery.json`              | Deployment file written by `deploy.js`                               |
+| `NF_ADMIN_PRIVATE_KEY`            | backend   | —                                     | Holds `DEFAULT_ADMIN_ROLE`; funds issuers. **Secret**                |
+| `NF_ADMIN_TOKEN`                  | backend   | —                                     | Admin API token. **Secret**                                          |
+| `NF_MASTER_KEY`                   | backend   | —                                     | Fernet key (comma-separated for rotation). **Secret**                |
+| `NF_ISSUER_FUND_WEI`              | backend   | `1000000000000000000`                 | Funding per new issuer wallet                                        |
+| `NF_PUBLIC_BASE_URL`              | backend   | `http://localhost:8000`               | Used in QR codes and verify URLs                                     |
+| `NF_OLLAMA_URL`                   | backend   | empty (AI disabled)                   | e.g. `http://ollama:11434`                                           |
+| `NF_FORENSICS_EDIT_TOOLS`         | backend   | photoshop, pdfescape, sejda, …        | Comma-separated Producer/Creator substrings flagged as editing tools |
+| `NF_OLLAMA_MODEL`                 | backend   | `gemma2:9b`                           |                                                                      |
+| `NF_MAX_UPLOAD_MB`                | backend   | `10`                                  | Phase 6                                                              |
+| `NF_RATE_LIMIT`                   | backend   | `30/minute`                           | Phase 6                                                              |
+| `NF_LOG_LEVEL`                    | backend   | `INFO`                                |                                                                      |
+| `HARDHAT_OFFLINE_SOLC`            | contracts | unset                                 | `1` → use npm `solc@0.8.24`                                          |
+| `HARDHAT_RPC_URL`                 | contracts | `http://127.0.0.1:8545`               | URL of the `localhost` network (tests use a random port)             |
+| `NF_ADMIN_ADDRESS` / `NF_ABI_OUT` | contracts | deployer / backend abi path           | Deploy script options                                                |
+| `NF_METADATA_BASE_URI`            | contracts | `http://localhost:8000/api/metadata/` | Constructor `baseURI`                                                |
+| `AMOY_RPC_URL`                    | contracts | —                                     | Phase 6                                                              |
+| `DEPLOYER_PRIVATE_KEY`            | contracts | —                                     | Amoy deployer. **Secret**                                            |
+| `POLYGONSCAN_API_KEY`             | contracts | —                                     | Contract verification                                                |
 
 Every variable appears in the relevant `.env.example`. Real `.env` files are never committed.
 

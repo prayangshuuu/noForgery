@@ -45,6 +45,25 @@
 - GDPR erasure: revoke on-chain, then delete the credential row. The on-chain hash then no
   longer links to a person.
 
+## AI forensics (advisory only)
+
+- **Rules decide the risk level. AI never does.** The Gemma result is stored and shown with
+  the label "AI advisory, may be wrong". It has no influence on `risk`, the issuance gate, or
+  the chain verdict. Tests enforce this.
+- **Prompt injection.** Document text is fenced in `<document>` tags, with any
+  `</document>` inside the text neutralised, and the model is told the text is untrusted.
+  The model is never asked whether the document is authentic, only to list inconsistencies.
+  Output must validate against a strict pydantic schema, otherwise the result is
+  `unavailable`.
+- **PII.** Text goes only to the Ollama instance configured in `NF_OLLAMA_URL` (local or the
+  compose `ollama` service), never to a third party. Extracted text is not persisted. Only
+  the model's JSON output is stored with the credential.
+- **Cost and abuse.** On public verify, AI runs only when it is explicitly requested
+  (`ai=true`). There is a 30 s timeout. Rate limits arrive in Phase 6.
+- **False positives.** Acrobat and Word are not on the edit-tool list, a single medium finding
+  never blocks, and `force=true` covers known-good pipelines. Overrides are recorded
+  (`forced`).
+
 ## Trust model
 
 The chain is the source of truth for verdicts. Editing the database cannot make a credential

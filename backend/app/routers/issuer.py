@@ -3,14 +3,16 @@ from datetime import UTC, date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, Path, UploadFile, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
 from app.config import get_settings
 from app.models import Credential
 from app.schemas import CredentialOut
 from app.security import DbDep, IssuerDep
-from app.services import crypto
+from app.services import ai, crypto
 from app.services.chain import get_chain
+from app.services.forensics import analyse
 from app.services.hashing import HASH_PATTERN, sha256_hex
 
 log = logging.getLogger(__name__)
@@ -25,7 +27,12 @@ def to_out(c: Credential) -> CredentialOut:
     return out
 
 
-@router.post("", status_code=201, response_model=CredentialOut)
+@router.post(
+    "",
+    status_code=201,
+    response_model=CredentialOut,
+    responses={422: {"description": "High tampering risk (resend with force=true) or bad input"}},
+)
 async def issue_credential(
     issuer: IssuerDep,
     db: DbDep,
@@ -34,13 +41,27 @@ async def issue_credential(
     title: Annotated[str, Form(min_length=1, max_length=300)],
     issued_on: Annotated[date, Form()],
     force: Annotated[bool, Form()] = False,
-) -> CredentialOut:
+) -> CredentialOut | JSONResponse:
     data = await file.read()
     if not data:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Empty file")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Empty file")
     hash_ = sha256_hex(data)
     if db.scalar(select(Credential.id).where(Credential.hash == hash_)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Credential already issued")
+
+    forensics = analyse(data)
+    if ai.enabled():
+        forensics.ai = ai.review(forensics.text)
+    if forensics.risk == "high" and not force:
+        return JSONResponse(
+            {
+                "detail": "High tampering risk: this file looks modified. Check it, then resend "
+                "with force=true to issue anyway.",
+                "forensics": forensics.to_dict(),
+            },
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+
     tx_hash, token_id = get_chain().issue(crypto.decrypt(issuer.encrypted_key), hash_)
     cred = Credential(
         hash=hash_,
@@ -50,11 +71,18 @@ async def issue_credential(
         issued_on=issued_on,
         tx_hash=tx_hash,
         token_id=token_id,
-        forced=False,
+        forced=forensics.risk == "high",
+        forensics=forensics.to_dict(),
     )
     db.add(cred)
     db.commit()
-    log.info("credential issued issuer=%s hash=%s", issuer.id, hash_)
+    log.info(
+        "credential issued issuer=%s hash=%s risk=%s forced=%s",
+        issuer.id,
+        hash_,
+        forensics.risk,
+        cred.forced,
+    )
     return to_out(cred)
 
 

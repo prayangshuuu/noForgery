@@ -8,7 +8,9 @@ from app.config import get_settings
 from app.models import Credential
 from app.schemas import CredentialDetails, VerifyResult
 from app.security import DbDep
+from app.services import ai as ai_service
 from app.services.chain import get_chain
+from app.services.forensics import analyse
 from app.services.hashing import HASH_PATTERN, sha256_hex
 from app.services.qr import qr_png
 
@@ -52,8 +54,15 @@ async def verify_file(
 ) -> VerifyResult:
     data = await file.read()
     if not data:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Empty file")
-    return verify_hash(db, sha256_hex(data))
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Empty file")
+    result = verify_hash(db, sha256_hex(data))
+    if result.status == "not_found":
+        # Explain why the file may be altered. Rules always run; AI only on request.
+        forensics = analyse(data)
+        if ai:
+            forensics.ai = ai_service.review(forensics.text)
+        result.forensics = forensics.to_dict()
+    return result
 
 
 @router.get("/verify/{hash_}", response_model=VerifyResult)
