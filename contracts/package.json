@@ -4,14 +4,18 @@
   "scripts": {
     "compile": "hardhat compile",
     "test": "hardhat test",
-    "lint": "if ls contracts/*.sol >/dev/null 2>&1; then solhint 'contracts/**/*.sol'; else echo 'no Solidity files yet'; fi",
-    "format:check": "prettier --check ."
+    "lint": "solhint --max-warnings 0 --noPoster 'contracts/**/*.sol'",
+    "format:check": "prettier --check .",
+    "coverage": "hardhat coverage && node scripts/check-coverage.js",
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost",
+    "node": "hardhat node"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
     "@openzeppelin/contracts": "^5.6.1",
     "dotenv": "^17.0.0",
     "hardhat": "^2.30.0",
+    "solc": "^0.8.24",
     "solhint": "^6.2.5"
   }
 }

@@ -16,8 +16,8 @@ jobs:
   contracts:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -28,6 +28,25 @@ jobs:
         run: npx prettier --check .
       - name: Hardhat tests
         run: npm test --workspace contracts
+      - name: Coverage (>= 95%)
+        run: npm run coverage --workspace contracts
+
+  slither:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install slither-analyzer
+      - name: Slither
+        working-directory: contracts
+        run: slither . --fail-high
 
   backend:
     runs-on: ubuntu-latest
@@ -35,8 +54,8 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip

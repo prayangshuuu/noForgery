@@ -1,6 +1,14 @@
 {
   "extends": "solhint:recommended",
   "rules": {
-    "compiler-version": ["error", "0.8.24"]
+    "compiler-version": ["error", "0.8.24"],
+    "func-visibility": [
+      "warn",
+      {
+        "ignoreConstructors": true
+      }
+    ],
+    "gas-indexed-events": "off",
+    "import-path-check": ["warn", ["../node_modules"]]
   }
 }

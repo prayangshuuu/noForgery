@@ -13,7 +13,13 @@ Run from the repository root unless noted.
 | Python format                             | `cd backend && ruff format --check .` |
 | Backend tests                             | `cd backend && pytest -q`             |
 
-CI (`.github/workflows/ci.yml`) runs the same commands in the `contracts` and `backend` jobs.
+CI (`.github/workflows/ci.yml`) runs the same commands in the `contracts`, `slither` and `backend` jobs.
+
+## Contract tests
+
+`contracts/test/NoForgery.test.js` uses `loadFixture`. It covers deployment, issuer
+management, issue and verify, unknown hashes, non-issuers, duplicates, soulbound transfers
+and approvals, interface ids, revocation rights, and issuer removal and restoration.
 
 ## pre-commit
 
