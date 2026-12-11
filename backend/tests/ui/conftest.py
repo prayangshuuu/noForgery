@@ -39,6 +39,9 @@ def live_server(hardhat: dict[str, str], tmp_path_factory) -> Iterator[str]:
         "NF_PUBLIC_BASE_URL": url,
         "NF_ISSUER_FUND_WEI": str(10**17),
         "NF_OLLAMA_URL": "",
+        "NF_RATE_LIMIT": "1000/minute",
+        "NF_RATE_LIMIT_UPLOAD": "1000/minute",
+        "NF_RATE_LIMIT_LOGIN": "1000/minute",
     }
     subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, env=env, check=True

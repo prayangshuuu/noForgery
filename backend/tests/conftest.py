@@ -85,7 +85,17 @@ def base_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("NF_PUBLIC_BASE_URL", "http://testserver")
     monkeypatch.setenv("NF_ISSUER_FUND_WEI", str(10**17))
     monkeypatch.setenv("NF_OLLAMA_URL", "")
+    for name in (
+        "NF_RATE_LIMIT",
+        "NF_RATE_LIMIT_UPLOAD",
+        "NF_RATE_LIMIT_LOGIN",
+        "NF_RATE_LIMIT_AI",
+    ):
+        monkeypatch.setenv(name, "10000/minute")
     clear_caches()
+    from app.ratelimit import limiter
+
+    limiter.reset()
     from app.db import Base, get_engine
 
     Base.metadata.create_all(get_engine())

@@ -1,24 +1,35 @@
-import logging
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 
 from app.config import get_settings
-from app.routers import admin, issuer, public, ui
+from app.logging_setup import configure_logging
+from app.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
+from app.ratelimit import limiter
+from app.routers import admin, health, issuer, public, ui
 from app.services.chain import ChainError
 
 
 def create_app() -> FastAPI:
-    logging.basicConfig(level=get_settings().log_level)
+    settings = get_settings()
+    configure_logging(settings.log_level)
     application = FastAPI(title="noForgery", version="0.1.0")
+    limiter.enabled = settings.rate_limit_enabled
+    application.state.limiter = limiter
+    application.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+    # Last added = outermost: request context wraps everything, including 413 rejections.
+    application.add_middleware(BodySizeLimitMiddleware)
+    application.add_middleware(RequestContextMiddleware)
 
     @application.exception_handler(ChainError)
     async def chain_error(_: Request, exc: ChainError) -> JSONResponse:
         return JSONResponse({"detail": exc.message, "code": exc.code}, status_code=exc.status)
 
-    for module in (admin, issuer, public, ui):
+    for module in (admin, issuer, public, ui, health):
         application.include_router(module.router)
     application.mount(
         "/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static"

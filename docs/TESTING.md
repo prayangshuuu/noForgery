@@ -92,6 +92,25 @@ pytest -q tests/ui --tracing retain-on-failure --output test-results
 CI runs these in the `ui` job and uploads `backend/test-results` (traces and screenshots) as
 the `playwright-results` artifact. The `backend` job runs `pytest --ignore=tests/ui`.
 
+## Hardening tests
+
+`tests/test_hardening.py` covers:
+
+- **Rate limits:** public, upload, login, the stricter AI quota, and disabling limits
+- **Upload limits:** 413 by Content-Length, while streaming a chunked body, and for a file
+  over the limit but within the multipart slack
+- **Content checks:** 415 for wrong magic bytes or content type, including the UI and issuer
+  API
+- **Headers:** CSP, frame and nosniff headers on pages, API and static files; HSTS and
+  `Secure` cookies only on https; relaxed CSP only on `/docs`; headers present on 413
+  responses
+- **Logging:** `X-Request-ID` generated, echoed and sanitised; the JSON log format; access
+  logs with no holder names or API keys
+- **`/health`:** ok; 503 on RPC down or DB down; AI error is informational
+
+Tests set high rate limits in the `base_env` fixture and reset the limiter, so only the
+dedicated tests hit 429.
+
 ## pre-commit
 
 ```bash
@@ -105,7 +124,8 @@ The prettier and solhint hooks use the local `node_modules`, so run `npm ci` fir
 
 ## Current test counts
 
-| Suite     | Tests                        |
-| --------- | ---------------------------- |
-| Contracts | 1 (placeholder)              |
-| Backend   | 1 (placeholder: app imports) |
+| Suite                         | Tests                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| Contracts (Hardhat)           | 22 (100% lines, branches, functions)                                     |
+| Backend unit and integration  | 121 (security, forensics, AI, migrations, hardening, e2e, UI TestClient) |
+| Playwright (Chromium and axe) | 5                                                                        |

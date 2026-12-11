@@ -9,7 +9,7 @@ Base URL: `NF_PUBLIC_BASE_URL` (dev: `http://localhost:8000`). Interactive docs 
 | ------ | --------------- | ------------------------------------------------------------------------------------------------------------- |
 | Admin  | `X-Admin-Token` | `hmac.compare_digest` against `NF_ADMIN_TOKEN`. Always 401 if the token is unset.                             |
 | Issuer | `X-API-Key`     | `sha256(key)` looked up among **active** issuers. Keys look like `nf_<43 url-safe chars>` and are shown once. |
-| Public | —               | None. Rate-limited from Phase 6.                                                                              |
+| Public | —               | None. Rate-limited per client IP (see Limits).                                                                |
 
 Errors look like `{"detail": "...", "code": "<ContractError>"}`. `code` is present only for
 errors raised on-chain.
@@ -271,5 +271,35 @@ services as the JSON API.
 Unauthenticated `/issuer*` requests get a 303 to `/issuer/login`. A request with a missing or
 wrong CSRF token gets a 403.
 
-> `/health` and the rate-limit and
-> upload errors (Phase 6) are added in those phases.
+## Operations
+
+### `GET /health` → 200 or 503
+
+```json
+{ "db": "ok", "rpc": "ok", "contract": "0x5FbD…", "ai": "disabled" }
+```
+
+- `db` and `rpc` are `ok` or `error`. Either one being `error` returns **503**.
+- `ai` is `disabled`, `ok` or `error`. It is informational and never affects the status code.
+
+Every response carries `X-Request-ID`. A safe incoming value is echoed; otherwise one is
+generated. Security headers are listed in `SECURITY.md`.
+
+## Limits and error codes
+
+| Code | When                                                                                         |
+| ---- | -------------------------------------------------------------------------------------------- |
+| 413  | The request body exceeds `NF_MAX_UPLOAD_MB` (checked by Content-Length and while streaming)  |
+| 415  | The upload is not `application/pdf` (or `application/x-pdf`), or does not start with `%PDF-` |
+| 429  | A rate limit was exceeded (per client IP, slowapi)                                           |
+
+| Limit (env)            | Default     | Applies to                                                                                 |
+| ---------------------- | ----------- | ------------------------------------------------------------------------------------------ |
+| `NF_RATE_LIMIT`        | `30/minute` | `GET /api/verify/{hash}`, `/api/metadata/*`, `/api/qr/*`, `/v/{hash}`, `POST /verify/hash` |
+| `NF_RATE_LIMIT_UPLOAD` | `10/minute` | `POST /api/verify`, `POST /verify/file`                                                    |
+| `NF_RATE_LIMIT_AI`     | `3/minute`  | Additional quota when `ai=true`                                                            |
+| `NF_RATE_LIMIT_LOGIN`  | `10/minute` | `POST /issuer/login`                                                                       |
+
+`NF_RATE_LIMIT_ENABLED=false` disables all limits, for example behind a gateway that
+already enforces them. Authenticated issuer and admin API routes are size-capped but not
+rate-limited.

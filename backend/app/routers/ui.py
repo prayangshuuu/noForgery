@@ -3,16 +3,18 @@
 from datetime import date
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import select
 
 from app.models import Credential, Issuer
+from app.ratelimit import check_ai_quota, limiter, login_limit, public_limit, upload_limit
 from app.routers.public import verify_bytes, verify_hash
 from app.security import DbDep, issuer_for_key
 from app.services import issuance
 from app.services.chain import ChainError
 from app.services.hashing import normalize_hash
+from app.services.uploads import read_pdf
 from app.web import check_csrf, current_issuer, is_htmx, login, logout, render
 
 router = APIRouter(include_in_schema=False)
@@ -32,6 +34,7 @@ def home(request: Request) -> Response:
 
 
 @router.get("/v/{value}")
+@limiter.limit(public_limit)
 def verify_page(value: str, request: Request, db: DbDep) -> Response:
     try:
         hash_ = normalize_hash(value)
@@ -45,6 +48,7 @@ def verify_page(value: str, request: Request, db: DbDep) -> Response:
 
 
 @router.post("/verify/hash")
+@limiter.limit(public_limit)
 def verify_hash_form(request: Request, db: DbDep, hash: Annotated[str, Form()] = "") -> Response:
     try:
         hash_ = normalize_hash(hash.strip())
@@ -61,17 +65,21 @@ def verify_hash_form(request: Request, db: DbDep, hash: Annotated[str, Form()] =
 
 
 @router.post("/verify/file")
+@limiter.limit(upload_limit)
 async def verify_file_form(
     request: Request,
     db: DbDep,
     file: Annotated[UploadFile | None, File()] = None,
     ai: Annotated[bool, Form()] = False,
 ) -> Response:
-    data = await file.read() if file else b""
-    if not data:
-        ctx = {"error": "Choose a PDF file to verify."}
+    try:
+        data = await read_pdf(file)
+        if ai:
+            check_ai_quota(request)
+    except HTTPException as exc:
+        message = "Choose a PDF file to verify." if exc.status_code == 422 else exc.detail
         template = "partials/error.html" if is_htmx(request) else "index.html"
-        return render(request, template, ctx, 422)
+        return render(request, template, {"error": message}, exc.status_code)
     result = verify_bytes(db, data, ai)
     template = "partials/result.html" if is_htmx(request) else "verify.html"
     return render(request, template, {"result": result, "uploaded": True})
@@ -88,6 +96,7 @@ def login_page(request: Request, db: DbDep) -> Response:
 
 
 @router.post("/issuer/login", dependencies=[CsrfDep])
+@limiter.limit(login_limit)
 def login_submit(request: Request, db: DbDep, api_key: Annotated[str, Form()] = "") -> Response:
     issuer = issuer_for_key(db, api_key.strip())
     if issuer is None:
@@ -132,10 +141,13 @@ async def issue_submit(
     issuer = current_issuer(request, db)
     if issuer is None:
         return _see_other("/issuer/login")
-    data = await file.read() if file else b""
     ctx: dict[str, Any] = {}
     status_code = 201
     try:
+        try:
+            data = await read_pdf(file)
+        except HTTPException as exc:
+            raise issuance.IssuanceError(exc.status_code, str(exc.detail)) from exc
         if not (holder_name.strip() and title.strip() and issued_on):
             raise issuance.IssuanceError(422, "Holder name, title and issue date are required.")
         try:

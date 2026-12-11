@@ -10,6 +10,7 @@ from app.schemas import CredentialOut
 from app.security import DbDep, IssuerDep
 from app.services import issuance
 from app.services.hashing import HASH_PATTERN
+from app.services.uploads import read_pdf
 
 router = APIRouter(prefix="/api/credentials", tags=["issuer"])
 HashPath = Annotated[str, Path(pattern=HASH_PATTERN)]
@@ -37,7 +38,7 @@ async def issue_credential(
     issued_on: Annotated[date, Form()],
     force: Annotated[bool, Form()] = False,
 ) -> CredentialOut | JSONResponse:
-    data = await file.read()
+    data = await read_pdf(file)
     try:
         cred = issuance.issue(
             db,
