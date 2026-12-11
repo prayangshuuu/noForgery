@@ -1,7 +1,7 @@
 {% set label, icon, explanation = STATUS_LABELS[result.status] %}
 <article class="result result-{{ result.status }}" aria-labelledby="result-title">
-  <h2 id="result-title" class="badge badge-{{ result.status }}">
-    <span aria-hidden="true">{{ icon }}</span> {{ label }}
+  <h2 id="result-title" class="result-title text-h3">
+    <span class="status-icon" aria-hidden="true">{{ icon }}</span> {{ label }}
   </h2>
   <p class="explanation">{{ explanation }}</p>
 
@@ -43,6 +43,6 @@
     {% endif %}
   {% endif %}
 
-  <p class="hash-line">SHA-256 <code class="hash">{{ result.hash }}</code></p>
+  <p class="hash-line text-small">SHA-256 <code class="hash">{{ result.hash }}</code></p>
   <p><a href="/v/{{ result.hash }}">Permanent link to this result</a></p>
 </article>

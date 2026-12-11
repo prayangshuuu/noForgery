@@ -15,10 +15,12 @@ from app.logging_setup import request_id_var
 log = logging.getLogger("noforgery.access")
 _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
+# Geist and Geist Mono are served by Google Fonts: the stylesheet from fonts.googleapis.com,
+# the font files from fonts.gstatic.com. Nothing else is loaded from a third party.
 CSP = (
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; "
-    "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; "
-    "object-src 'none'"
+    "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; "
+    "font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self'; "
+    "form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
 )
 # Swagger UI / ReDoc load assets from a CDN and use inline scripts.
 DOCS_CSP = (

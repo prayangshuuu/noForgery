@@ -138,7 +138,7 @@ presentations.
 `middleware.py::RequestContextMiddleware` adds these headers to every response, including
 413 rejections:
 
-- `Content-Security-Policy`: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'`.
+- `Content-Security-Policy`: `default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`. Google Fonts (Geist, Geist Mono) is the only third-party origin; it serves a stylesheet and font files, never scripts.
   `/docs` and `/redoc` get a relaxed policy for the Swagger CDN.
 - `Strict-Transport-Security`, only when `NF_PUBLIC_BASE_URL` is https
 - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`

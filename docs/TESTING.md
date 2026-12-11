@@ -102,8 +102,8 @@ the `playwright-results` artifact. The `backend` job runs `pytest --ignore=tests
 - **Content checks:** 415 for wrong magic bytes or content type, including the UI and issuer
   API
 - **Headers:** CSP, frame and nosniff headers on pages, API and static files; HSTS and
-  `Secure` cookies only on https; relaxed CSP only on `/docs`; headers present on 413
-  responses
+  `Secure` cookies only on https; Google Fonts as the only third-party origin in the page CSP;
+  relaxed CSP only on `/docs`; headers present on 413 responses
 - **Logging:** `X-Request-ID` generated, echoed and sanitised; the JSON log format; access
   logs with no holder names or API keys
 - **`/health`:** ok; 503 on RPC down or DB down; AI error is informational

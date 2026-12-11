@@ -1,14 +1,14 @@
 <tr id="row-{{ c.hash }}">
-  <td data-label="Credential">{{ c.title }}<br><code class="hash small">{{ c.hash[:18] }}…</code></td>
+  <td data-label="Credential">{{ c.title }}<br><code class="hash">{{ c.hash[:18] }}…</code></td>
   <td data-label="Holder">{{ c.holder_name }}</td>
   <td data-label="Issued on">{{ c.issued_on.isoformat() }}</td>
   <td data-label="Status">
-    {% if c.revoked_at %}<span class="badge badge-revoked small"><span aria-hidden="true">✕</span> Revoked</span>
-    {% else %}<span class="badge badge-valid small"><span aria-hidden="true">✓</span> Issued</span>{% endif %}
+    {% if c.revoked_at %}<span class="badge badge-revoked"><span aria-hidden="true">✕</span> Revoked</span>
+    {% else %}<span class="badge badge-valid"><span aria-hidden="true">✓</span> Issued</span>{% endif %}
     {% if c.forced %}<span class="sev sev-high">forced</span>{% endif %}
   </td>
   <td data-label="Actions" id="actions-{{ c.hash }}" class="actions">
-    {% if row_error %}<p class="alert alert-error small" role="alert">{{ row_error }}</p>{% endif %}
+    {% if row_error %}<p class="alert alert-error text-small" role="alert">{{ row_error }}</p>{% endif %}
     <a href="/v/{{ c.hash }}">Verify<span class="visually-hidden"> {{ c.title }}</span></a>
     <a href="/api/qr/{{ c.hash }}.png" download="noforgery-{{ c.hash[:10] }}.png">QR<span class="visually-hidden"> code for {{ c.title }}</span></a>
     <form class="inline" action="/issuer/credentials/{{ c.hash }}/slip" method="get">

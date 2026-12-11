@@ -154,6 +154,16 @@ def test_hsts_and_secure_cookies_on_https(client, monkeypatch):
     assert "secure" in r.headers["set-cookie"].lower()
 
 
+def test_csp_allows_only_google_fonts_as_third_party(client):
+    csp = client.get("/").headers["Content-Security-Policy"]
+    assert "style-src 'self' https://fonts.googleapis.com;" in csp
+    assert "font-src https://fonts.gstatic.com;" in csp
+    assert "script-src 'self';" in csp and "unsafe-inline" not in csp
+    page = client.get("/").text
+    assert "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700" in page
+    assert "family=Geist+Mono:wght@400;500" in page
+
+
 def test_docs_csp_relaxed_only_for_docs(client):
     assert "cdn.jsdelivr.net" in client.get("/docs").headers["Content-Security-Policy"]
     assert "cdn.jsdelivr.net" not in client.get("/").headers["Content-Security-Policy"]
