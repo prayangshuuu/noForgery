@@ -242,11 +242,13 @@ Full request and response shapes live in `docs/API.md`.
 | `NF_RATE_LIMIT_UPLOAD` / `NF_RATE_LIMIT_AI` / `NF_RATE_LIMIT_LOGIN` | backend   | `10/minute` / `3/minute` / `10/minute` | Upload verify, AI review, issuer login                                       |
 | `NF_RATE_LIMIT_ENABLED`                                             | backend   | `true`                                 | Disable when a gateway already limits                                        |
 | `NF_LOG_LEVEL`                                                      | backend   | `INFO`                                 |                                                                              |
+| `POSTGRES_PASSWORD`                                                 | compose   | —                                      | Postgres password in `docker-compose.yml`. **Secret**                        |
 | `HARDHAT_OFFLINE_SOLC`                                              | contracts | unset                                  | `1` → use npm `solc@0.8.24`                                                  |
 | `HARDHAT_RPC_URL`                                                   | contracts | `http://127.0.0.1:8545`                | URL of the `localhost` network (tests use a random port)                     |
 | `NF_ADMIN_ADDRESS` / `NF_ABI_OUT`                                   | contracts | deployer / backend abi path            | Deploy script options                                                        |
+| `NF_SKIP_IF_DEPLOYED`                                               | contracts | unset                                  | `1` = keep an existing live deployment (compose)                             |
 | `NF_METADATA_BASE_URI`                                              | contracts | `http://localhost:8000/api/metadata/`  | Constructor `baseURI`                                                        |
-| `AMOY_RPC_URL`                                                      | contracts | —                                      | Amoy network URL (added with the deployment tooling)                         |
+| `AMOY_RPC_URL`                                                      | contracts | public Amoy RPC                        | Amoy network URL                                                             |
 | `DEPLOYER_PRIVATE_KEY`                                              | contracts | —                                      | Amoy deployer. **Secret**                                                    |
 | `POLYGONSCAN_API_KEY`                                               | contracts | —                                      | Contract verification                                                        |
 

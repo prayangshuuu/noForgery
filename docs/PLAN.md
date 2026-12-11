@@ -1,7 +1,7 @@
 # noForgery: Specialist Planning Session
 
-> Status: accepted plan for the MVP. Phases 1–6 deliver it.
-> Phase 6 adds a **Final Specialist Review** section at the end of this file.
+> Status: accepted plan for the MVP, now implemented.
+> §7 records the **final specialist review** of what was actually built.
 
 ## 0. Problem statement
 
@@ -303,3 +303,98 @@ fenced and labelled untrusted.
 - Multi-contract registry for redeployed contract versions
 - IPFS-pinned metadata fallback; DPA template; issuer audit dashboard; API key scopes
 - Polygon mainnet deployment
+
+## 7. Final Specialist Review
+
+The same four specialists reviewed the implemented system against this plan.
+
+### SC: smart-contract security engineer
+
+**Verdict: ship for testnet.**
+
+`NoForgery` matches the plan:
+
+- `tokenId = uint256(hash)`
+- a one-slot struct
+- soulbound through `_update`, with reverting approvals and ERC-5192 `locked`
+- original-issuer revoke
+- `valid = exists && !revoked && hasRole(ISSUER_ROLE, issuer)`
+
+The test suite has 22 tests at 100% line, branch and function coverage, and CI fails below
+95%. Slither reports 0 findings with documented triage (one false-positive detector
+excluded). It is not upgradeable, as decided.
+
+Follow-ups:
+
+- Move `DEFAULT_ADMIN_ROLE` to a Safe multisig before mainnet.
+- Consider `AccessControlDefaultAdminRules` for a two-step admin transfer.
+- Raw `grantRole` and `revokeRole` bypass the custom events. Either document this for
+  indexers (done in `CONTRACT.md`) or override them.
+- Run the Amoy deployment and record the verified address.
+
+### ID: digital credentials and identity expert
+
+**Verdict: privacy goals met.**
+
+- Only hashes go on-chain, and `tokenURI` metadata has no holder name (tested).
+- The verify page warns that it proves the document, not the person.
+- Slips leave out the name unless the issuer opts in.
+- The four verdicts map exactly to the semantics in `CONTRACT.md`.
+
+Follow-ups:
+
+- `issuer_revoked` still invalidates honest historical credentials. Prioritise
+  `retireIssuer` with `removedAt`.
+- Add an Open Badges 3.0 export once a DID and signing-key story exists.
+- Publish a DPA template and the erasure procedure for issuers.
+
+### BE: backend and DevOps architect
+
+**Verdict: ready for a staging deployment behind TLS.**
+
+- Issuance and verification are shared by the API and the UI.
+- Custodial keys use Fernet with `MultiFernet` rotation.
+- The API runs as non-root in Docker with a healthcheck.
+- Compose covers Postgres, Hardhat with a deploy step, and an optional Ollama.
+- CI runs lint, format, contracts with coverage, Slither, backend unit and end-to-end tests
+  against Hardhat, Playwright with axe, and a Docker build plus compose smoke test.
+- CD publishes signed-provenance images to GHCR on tags.
+- Hardening is in place: per-IP rate limits, streamed upload caps, strict CSP and security
+  headers, JSON logs with request ids, and `/health`.
+
+Follow-ups:
+
+- A single uvicorn worker is required by the in-process nonce lock. Add a DB-backed nonce
+  manager or a queue before scaling out.
+- Move slowapi to Redis storage when running more than one replica.
+- Add Prometheus metrics.
+- Add a backup and restore drill for Postgres.
+
+### FX: document forensics and ML engineer
+
+**Verdict: advisory pipeline is safe.**
+
+- Five rules, each with positive and negative tests.
+- `%%EOF` is counted before parsing.
+- Acrobat and Word are excluded to limit false positives.
+- High risk blocks issuance only without `force`, and overrides are recorded.
+- Gemma is opt-in, rate-limited separately, fenced against prompt injection,
+  schema-validated, and provably unable to change risk or verdict.
+
+Follow-ups:
+
+- Detect images inside Form XObjects.
+- Add a signature or `/Perms` check for PDFs signed by the issuer's tooling.
+- Collect real-world false-positive data from issuers before tightening any rule.
+
+### Updated later scope
+
+1. `retireIssuer` with `removedAt`, and a multisig admin
+2. MetaMask or WalletConnect self-custody for issuers (no server-held keys)
+3. Nonce manager and Redis rate-limit storage for horizontal scaling
+4. Open Badges 3.0 and W3C VC 2.0 export with on-chain `credentialStatus`
+5. Batch issuance (CSV plus PDFs) and Merkle anchoring for very large batches
+6. Holder wallets and holder-signed presentations
+7. Issuer audit dashboard, API key scopes and IP allowlists
+8. Prometheus metrics, IPFS metadata fallback, DPA template
+9. Amoy, then Polygon mainnet deployment with a verified contract

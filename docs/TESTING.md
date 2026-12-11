@@ -111,6 +111,17 @@ the `playwright-results` artifact. The `backend` job runs `pytest --ignore=tests
 Tests set high rate limits in the `base_env` fixture and reset the limiter, so only the
 dedicated tests hit 429.
 
+## Docker
+
+The CI `docker` job builds both images, runs `docker compose config -q`, and starts the
+stack with throwaway secrets (`up --wait`), then requires `/health` to return 200 and the
+CSP header to be present. Locally:
+
+```bash
+cp .env.example .env   # fill secrets
+docker compose build && docker compose up -d --wait && curl -fsS localhost:8000/health && docker compose down -v
+```
+
 ## pre-commit
 
 ```bash

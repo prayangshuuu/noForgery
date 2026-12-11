@@ -8,7 +8,9 @@
     "format:check": "prettier --check .",
     "coverage": "hardhat coverage && node scripts/check-coverage.js",
     "deploy:local": "hardhat run scripts/deploy.js --network localhost",
-    "node": "hardhat node"
+    "node": "hardhat node",
+    "deploy:amoy": "NF_ABI_OUT=${NF_ABI_OUT:-deployments/amoy.json} hardhat run scripts/deploy.js --network amoy",
+    "verify:amoy": "NF_ABI_OUT=${NF_ABI_OUT:-deployments/amoy.json} hardhat run scripts/verify.js --network amoy"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",

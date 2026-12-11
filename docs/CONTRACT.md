@@ -106,4 +106,19 @@ devDependency. It is slower and opt-in only.
 | Network           | Address                                                                   |
 | ----------------- | ------------------------------------------------------------------------- |
 | Hardhat localhost | `0x5FbDB2315678afecb367f032d93F642f64180aa3` (deterministic first deploy) |
-| Polygon Amoy      | _Phase 6_                                                                 |
+| Polygon Amoy      | _not deployed yet; see below_                                             |
+
+### Deploying to Amoy
+
+No funded deployer key was available when this was written, so the Amoy address is not
+recorded yet. To deploy:
+
+```bash
+# contracts/.env: AMOY_RPC_URL, DEPLOYER_PRIVATE_KEY, POLYGONSCAN_API_KEY, NF_METADATA_BASE_URI
+npm run deploy:amoy -w contracts   # → contracts/deployments/amoy.json
+npm run verify:amoy -w contracts   # Polygonscan verification (Etherscan API v2)
+```
+
+Then add the address and the Polygonscan link to the table above. `deployments/amoy.json`
+contains only public data (address, chain id, constructor arguments, ABI) and may be
+committed. Full steps are in `DEPLOYMENT.md`.

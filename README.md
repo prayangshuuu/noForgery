@@ -13,6 +13,13 @@ Verify academic credentials without contacting the institution: certificate hash
 ## Quickstart
 
 ```bash
+cp .env.example .env            # fill POSTGRES_PASSWORD, NF_ADMIN_TOKEN, NF_MASTER_KEY
+docker compose up -d --build --wait && curl localhost:8000/health
+```
+
+Or run it without Docker:
+
+```bash
 npm ci && npm run node -w contracts           # terminal 1: local chain
 npm run deploy:local -w contracts             # terminal 2: deploy, writes backend ABI
 cd backend && pip install -e ".[dev]" && cp .env.example .env   # fill secrets

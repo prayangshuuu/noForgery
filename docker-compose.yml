@@ -1,0 +1,87 @@
+# noForgery local stack: API + Postgres + Hardhat node (+ optional Ollama with `--profile ai`).
+# Secrets come only from .env (copy .env.example).
+name: noforgery
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: noforgery
+      POSTGRES_DB: noforgery
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U noforgery -d noforgery"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  hardhat:
+    build:
+      context: .
+      dockerfile: contracts/Dockerfile
+    image: noforgery-hardhat:local
+    ports:
+      - "127.0.0.1:8545:8545"
+
+  deploy:
+    image: noforgery-hardhat:local
+    depends_on:
+      hardhat:
+        condition: service_healthy
+    environment:
+      HARDHAT_RPC_URL: http://hardhat:8545
+      NF_ABI_OUT: /deploy/NoForgery.json
+      NF_SKIP_IF_DEPLOYED: "1"
+      NF_METADATA_BASE_URI: ${NF_PUBLIC_BASE_URL:-http://localhost:8000}/api/metadata/
+    command: ["npx", "hardhat", "run", "scripts/deploy.js", "--network", "localhost"]
+    volumes:
+      - deploy:/deploy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: noforgery-api:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      deploy:
+        condition: service_completed_successfully
+    environment:
+      NF_DATABASE_URL: postgresql+psycopg://noforgery:${POSTGRES_PASSWORD}@postgres:5432/noforgery
+      NF_RPC_URL: http://hardhat:8545
+      NF_CHAIN_ID: "31337"
+      NF_ABI_PATH: /deploy/NoForgery.json
+      NF_ADMIN_PRIVATE_KEY: ${NF_ADMIN_PRIVATE_KEY:-}
+      NF_ADMIN_TOKEN: ${NF_ADMIN_TOKEN:?set NF_ADMIN_TOKEN in .env}
+      NF_MASTER_KEY: ${NF_MASTER_KEY:?set NF_MASTER_KEY in .env}
+      NF_PUBLIC_BASE_URL: ${NF_PUBLIC_BASE_URL:-http://localhost:8000}
+      NF_EXPLORER_URL: ${NF_EXPLORER_URL:-}
+      NF_OLLAMA_URL: ${NF_OLLAMA_URL:-}
+      NF_OLLAMA_MODEL: ${NF_OLLAMA_MODEL:-gemma2:9b}
+      NF_MAX_UPLOAD_MB: ${NF_MAX_UPLOAD_MB:-10}
+      NF_RATE_LIMIT: ${NF_RATE_LIMIT:-30/minute}
+      NF_LOG_LEVEL: ${NF_LOG_LEVEL:-INFO}
+    volumes:
+      - deploy:/deploy:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ai"]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - ollama serve & sleep 3 && ollama pull ${NF_OLLAMA_MODEL:-gemma2:9b} && wait
+    volumes:
+      - ollama:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+
+volumes:
+  pgdata:
+  deploy:
+  ollama:
