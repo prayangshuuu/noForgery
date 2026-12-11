@@ -46,6 +46,17 @@ def verify_hash(db: Session, hash_: str) -> VerifyResult:
     )
 
 
+def verify_bytes(db: Session, data: bytes, ai: bool = False) -> VerifyResult:
+    """Verify an uploaded file; explain not_found with forensics (AI only on request)."""
+    result = verify_hash(db, sha256_hex(data))
+    if result.status == "not_found":
+        forensics = analyse(data)
+        if ai:
+            forensics.ai = ai_service.review(forensics.text)
+        result.forensics = forensics.to_dict()
+    return result
+
+
 @router.post("/verify", response_model=VerifyResult)
 async def verify_file(
     db: DbDep,
@@ -55,14 +66,7 @@ async def verify_file(
     data = await file.read()
     if not data:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Empty file")
-    result = verify_hash(db, sha256_hex(data))
-    if result.status == "not_found":
-        # Explain why the file may be altered. Rules always run; AI only on request.
-        forensics = analyse(data)
-        if ai:
-            forensics.ai = ai_service.review(forensics.text)
-        result.forensics = forensics.to_dict()
-    return result
+    return verify_bytes(db, data, ai)
 
 
 @router.get("/verify/{hash_}", response_model=VerifyResult)
