@@ -1,0 +1,32 @@
+# env & secrets
+.env
+.env.*
+!.env.example
+# node / hardhat
+node_modules/
+artifacts/
+cache/
+typechain-types/
+coverage/
+coverage.json
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+# data
+*.db
+# editors / os
+.idea/
+.vscode/
+.DS_Store
+# local tooling
+.claude/
+docs/prompts/
+docs/prompt_reports/
+docs/PROMPT_CHECKLIST.md
+.pre-commit-cache/
+playwright-report/
+test-results/
