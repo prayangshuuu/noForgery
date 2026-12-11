@@ -1,10 +1,12 @@
 import logging
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
-from app.routers import admin, issuer, public
+from app.routers import admin, issuer, public, ui
 from app.services.chain import ChainError
 
 
@@ -16,8 +18,11 @@ def create_app() -> FastAPI:
     async def chain_error(_: Request, exc: ChainError) -> JSONResponse:
         return JSONResponse({"detail": exc.message, "code": exc.code}, status_code=exc.status)
 
-    for module in (admin, issuer, public):
+    for module in (admin, issuer, public, ui):
         application.include_router(module.router)
+    application.mount(
+        "/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static"
+    )
     return application
 
 

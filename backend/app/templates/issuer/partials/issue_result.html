@@ -1,0 +1,23 @@
+{% if issued %}
+  <div class="alert alert-success" role="status">
+    <p><strong>Issued.</strong> {{ issued.title }} for {{ issued.holder_name }} is anchored on-chain{% if issued.forced %} (high-risk override recorded){% endif %}.</p>
+    <p>Hash <code class="hash">{{ issued.hash }}</code></p>
+    <p class="actions">
+      <a href="/v/{{ issued.hash }}">Open verification page</a>
+      <a href="/api/qr/{{ issued.hash }}.png" download="noforgery-{{ issued.hash[:10] }}.png">Download QR code</a>
+      <a href="/issuer/credentials/{{ issued.hash }}/slip">Printable slip</a>
+    </p>
+  </div>
+{% elif high_risk %}
+  <div class="alert alert-warning" role="alert">
+    <p><strong>Not issued: high tampering risk.</strong> This file looks modified. Check that it is the original document before issuing it.</p>
+    {% set f = high_risk %}
+    {% include "partials/forensics.html" %}
+    <button type="submit" form="issue-form" name="force" value="true" class="danger">I checked it, issue anyway</button>
+  </div>
+{% elif error %}
+  {% include "partials/error.html" %}
+{% endif %}
+{% if oob %}
+  {% with oob_swap=True %}{% include "issuer/partials/list.html" %}{% endwith %}
+{% endif %}

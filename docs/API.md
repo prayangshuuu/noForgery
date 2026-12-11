@@ -249,5 +249,27 @@ full `forensics` is kept on the record. The AI review runs at issuance only when
 `POST /api/verify` with `ai=true` adds the AI review to the `not_found` forensics. AI never runs
 unless it is requested. For `valid`, `revoked` and `issuer_revoked`, `forensics` is `null`.
 
-> HTML routes (Phase 5), `/health` and the rate-limit and
+## HTML routes
+
+These are server-rendered with Jinja2 and HTMX, and work without JavaScript. They call the same
+services as the JSON API.
+
+| Method   | Path                                            | Auth           | Purpose                                                                                                   |
+| -------- | ----------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------- |
+| GET      | `/`                                             | —              | Verify page: upload a PDF or paste a hash                                                                 |
+| POST     | `/verify/file`                                  | —              | Upload form. HTMX gets the result partial; without JS, the full page. `ai=true` runs the advisory review. |
+| POST     | `/verify/hash`                                  | —              | Hash form. HTMX gets the partial plus `HX-Push-Url: /v/{hash}`; without JS, a 303 to `/v/{hash}`.         |
+| GET      | `/v/{hash}`                                     | —              | Deep link (the QR target). 404 for a malformed hash.                                                      |
+| GET/POST | `/issuer/login`                                 | CSRF           | API key → signed session cookie                                                                           |
+| POST     | `/issuer/logout`                                | session + CSRF | Clears the session                                                                                        |
+| GET      | `/issuer`                                       | session        | Dashboard: issue form and credential list                                                                 |
+| POST     | `/issuer/issue`                                 | session + CSRF | Issue. 201 success, 422 high risk (offers "issue anyway" with `force=true`), 4xx errors                   |
+| GET      | `/issuer/credentials/{hash}/revoke`             | session        | Inline confirmation (HTMX) or a confirmation page                                                         |
+| POST     | `/issuer/credentials/{hash}/revoke`             | session + CSRF | Revoke; returns the updated row (HTMX) or a 303                                                           |
+| GET      | `/issuer/credentials/{hash}/slip[?holder=true]` | session        | Printable slip with QR. The holder name appears only with `holder=true`.                                  |
+
+Unauthenticated `/issuer*` requests get a 303 to `/issuer/login`. A request with a missing or
+wrong CSRF token gets a 403.
+
+> `/health` and the rate-limit and
 > upload errors (Phase 6) are added in those phases.

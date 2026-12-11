@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <meta name="description" content="Verify academic credentials against the blockchain without contacting the institution.">
+    <title>{% block title %}Verify a credential{% endblock %} · noForgery</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/vendor/htmx.min.js" defer></script>
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a class="brand" href="/">no<span>Forgery</span></a>
+        <nav aria-label="Main">
+          <ul>
+            <li><a href="/">Verify</a></li>
+            <li><a href="/issuer">For issuers</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+    <main id="main" class="wrap" tabindex="-1">
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>Verdicts come from the blockchain. Forensics and AI findings are advisory only.</p>
+      </div>
+    </footer>
+  </body>
+</html>

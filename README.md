@@ -19,7 +19,7 @@ cd backend && pip install -e ".[dev]" && cp .env.example .env   # fill secrets
 alembic upgrade head && uvicorn app.main:app --reload
 ```
 
-Open http://localhost:8000.
+Open http://localhost:8000 to verify, or http://localhost:8000/issuer for the issuer dashboard.
 
 ## Docs
 

@@ -66,6 +66,32 @@ and approvals, interface ids, revocation rights, and issuer removal and restorat
   - `valid` verify does not
   - an AI verdict cannot change the status
 
+## UI tests
+
+- `tests/test_ui.py` (TestClient, live chain) covers pages, HTMX partials versus full pages,
+  `HX-Push-Url`, the auth redirect, a bad API key, CSRF rejection (login, issue, revoke),
+  cookie flags, issue, high-risk then force, revoke confirmation and revocation, slip with
+  and without the holder name, rotation ending the session, and logout.
+- `tests/ui/` (Playwright with pytest-playwright and Chromium) starts its own live server:
+  `alembic upgrade head` on a temporary SQLite file, then `uvicorn` against the Hardhat
+  fixture.
+  - unknown hash → `not_found`, and the URL is pushed to `/v/{hash}`
+  - issuer logs in, issues, sees the credential in the list, `/v/{hash}` shows **Valid**,
+    revokes through the inline confirmation, and the page shows **Revoked**
+  - uploading an unknown PDF shows forensics and moves focus to the result region
+  - 375 px mobile viewport has no horizontal overflow; screenshot at
+    `backend/test-results/mobile-verify.png`
+  - **axe-core** (from `node_modules/axe-core`, evaluated through CDP) finds no serious or
+    critical violations on the verify, login, result and dashboard pages
+
+```bash
+cd backend && python -m playwright install chromium   # once
+pytest -q tests/ui --tracing retain-on-failure --output test-results
+```
+
+CI runs these in the `ui` job and uploads `backend/test-results` (traces and screenshots) as
+the `playwright-results` artifact. The `backend` job runs `pytest --ignore=tests/ui`.
+
 ## pre-commit
 
 ```bash

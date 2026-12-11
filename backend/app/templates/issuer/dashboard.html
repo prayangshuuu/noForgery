@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Issuer dashboard{% endblock %}
+{% block content %}
+  <div class="dash-header">
+    <h1>{{ issuer.name }}</h1>
+    <form action="/issuer/logout" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="secondary">Sign out</button>
+    </form>
+  </div>
+  <p class="hint">Issuer wallet <code>{{ issuer.address }}</code></p>
+
+  <section aria-labelledby="issue-title">
+    <h2 id="issue-title">Issue a credential</h2>
+    <form id="issue-form" class="card form-grid" action="/issuer/issue" method="post"
+          enctype="multipart/form-data" hx-post="/issuer/issue" hx-encoding="multipart/form-data"
+          hx-target="#issue-result" hx-indicator="#issue-busy">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field full">
+        <label for="issue-file">Certificate PDF</label>
+        <input id="issue-file" name="file" type="file" accept="application/pdf,.pdf" required>
+      </div>
+      <div class="field">
+        <label for="holder_name">Holder name</label>
+        <input id="holder_name" name="holder_name" type="text" maxlength="200" required autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="title">Credential title</label>
+        <input id="title" name="title" type="text" maxlength="300" required placeholder="BSc Computer Science">
+      </div>
+      <div class="field">
+        <label for="issued_on">Issued on</label>
+        <input id="issued_on" name="issued_on" type="date" required>
+      </div>
+      <div class="field full">
+        <button type="submit">Issue on-chain</button>
+        <span id="issue-busy" class="htmx-indicator" role="status">Running forensics and writing to the blockchain…</span>
+      </div>
+    </form>
+    <div id="issue-result" aria-live="polite">
+      {% include "issuer/partials/issue_result.html" %}
+    </div>
+  </section>
+
+  <section aria-labelledby="list-title">
+    <h2 id="list-title">Issued credentials</h2>
+    {% include "issuer/partials/list.html" %}
+  </section>
+{% endblock %}

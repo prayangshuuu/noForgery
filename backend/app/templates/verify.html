@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ STATUS_LABELS[result.status][0] }} credential{% endblock %}
+{% block content %}
+  <h1 class="visually-hidden">Verification result</h1>
+  <section id="result" class="result-region" aria-live="polite" tabindex="-1">
+    {% include "partials/result.html" %}
+  </section>
+  <h2 class="section-title">Verify another credential</h2>
+  {% include "partials/forms.html" %}
+{% endblock %}

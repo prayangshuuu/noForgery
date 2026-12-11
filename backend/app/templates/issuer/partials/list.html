@@ -1,0 +1,15 @@
+<div id="credentials" {% if oob_swap %}hx-swap-oob="true"{% endif %}>
+  {% if credentials %}
+    <table class="creds">
+      <caption class="visually-hidden">Credentials issued by {{ issuer.name if issuer else "you" }}</caption>
+      <thead>
+        <tr><th scope="col">Credential</th><th scope="col">Holder</th><th scope="col">Issued on</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for c in credentials %}{% include "issuer/partials/row.html" %}{% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>No credentials issued yet.</p>
+  {% endif %}
+</div>

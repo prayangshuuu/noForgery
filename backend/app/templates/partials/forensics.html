@@ -1,0 +1,25 @@
+<section class="forensics" aria-labelledby="fx-title-{{ f.risk }}">
+  <h3 id="fx-title-{{ f.risk }}">Document forensics <span class="risk risk-{{ f.risk }}">{{ f.risk|capitalize }} risk</span></h3>
+  {% if f.findings %}
+    <ul class="findings">
+      {% for x in f.findings %}
+        <li><strong>{{ x.id|replace("_", " ")|capitalize }}</strong> <span class="sev sev-{{ x.severity }}">{{ x.severity }}</span>: {{ x.detail }}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>The rule-based checks found no tampering signals.</p>
+  {% endif %}
+  {% if f.ai %}
+    <div class="ai-review">
+      <h4>AI advisory, may be wrong</h4>
+      {% if f.ai.status == "ok" %}
+        {% if f.ai.summary %}<p>{{ f.ai.summary }}</p>{% endif %}
+        {% if f.ai.concerns %}
+          <ul>{% for c in f.ai.concerns %}<li><strong>{{ c.field }}</strong>: {{ c.issue }}</li>{% endfor %}</ul>
+        {% else %}<p>No inconsistencies reported.</p>{% endif %}
+      {% else %}
+        <p>AI review {{ f.ai.status }}.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+</section>

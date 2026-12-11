@@ -26,12 +26,18 @@ class Settings(BaseSettings):
         "photoshop,pdfescape,sejda,ilovepdf,smallpdf,pdf-xchange,phantompdf,nitro,"
         "pdffiller,pdf candy,sodapdf,gimp,inkscape,pdf24"
     )
+    explorer_url: str = ""  # e.g. https://amoy.polygonscan.com ; empty = no links
+    session_max_age: int = 8 * 3600
     max_upload_mb: int = 10
     rate_limit: str = "30/minute"
     log_level: str = "INFO"
 
     def verify_url(self, hash_: str) -> str:
         return f"{self.public_base_url.rstrip('/')}/v/{hash_}"
+
+    @property
+    def secure_cookies(self) -> bool:
+        return self.public_base_url.startswith("https://")
 
     def qr_url(self, hash_: str) -> str:
         return f"{self.public_base_url.rstrip('/')}/api/qr/{hash_}.png"

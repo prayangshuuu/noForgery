@@ -1,0 +1,23 @@
+<div class="grid">
+  <form id="verify-file-form" class="card" action="/verify/file" method="post"
+        enctype="multipart/form-data" hx-post="/verify/file" hx-encoding="multipart/form-data"
+        hx-target="#result" hx-indicator="#verify-busy">
+    <h2>Upload the PDF</h2>
+    <label for="file">Certificate PDF</label>
+    <input id="file" name="file" type="file" accept="application/pdf,.pdf" required
+           aria-describedby="file-hint">
+    <p id="file-hint" class="hint">The file is hashed (SHA-256) in our server and checked against the chain. It is not stored.</p>
+    <button type="submit">Verify file</button>
+  </form>
+  <form class="card" action="/verify/hash" method="post" hx-post="/verify/hash"
+        hx-target="#result" hx-indicator="#verify-busy">
+    <h2>Or paste a hash</h2>
+    <label for="hash">Certificate hash</label>
+    <input id="hash" name="hash" type="text" inputmode="text" autocomplete="off"
+           spellcheck="false" placeholder="0x…" required pattern="0x[0-9a-fA-F]{64}"
+           aria-describedby="hash-hint">
+    <p id="hash-hint" class="hint">0x followed by 64 hexadecimal characters, as printed on the verification slip.</p>
+    <button type="submit">Verify hash</button>
+  </form>
+</div>
+<p id="verify-busy" class="htmx-indicator" role="status">Checking the blockchain…</p>

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Verification slip{% endblock %}
+{% block content %}
+  <article class="slip" aria-labelledby="slip-title">
+    <h1 id="slip-title">Credential verification slip</h1>
+    <div class="slip-body">
+      <img class="qr" src="/api/qr/{{ c.hash }}.png" width="220" height="220"
+           alt="QR code that opens the verification page for this credential">
+      <dl class="details">
+        <div><dt>Credential</dt><dd>{{ c.title }}</dd></div>
+        {% if holder %}<div><dt>Holder</dt><dd>{{ c.holder_name }}</dd></div>{% endif %}
+        <div><dt>Issuer</dt><dd>{{ issuer.name }}{% if issuer.domain %} ({{ issuer.domain }}){% endif %}</dd></div>
+        <div><dt>Issued on</dt><dd>{{ c.issued_on.isoformat() }}</dd></div>
+        <div><dt>Verify at</dt><dd><code class="hash">{{ base_url }}/v/{{ c.hash }}</code></dd></div>
+        <div><dt>SHA-256</dt><dd><code class="hash">{{ c.hash }}</code></dd></div>
+      </dl>
+    </div>
+    <p class="hint">Scan the QR code or open the link to check this credential on the blockchain. No need to contact the institution.</p>
+    <p class="no-print"><button type="button" data-print>Print slip</button> <a href="/issuer">Back to dashboard</a></p>
+  </article>
+{% endblock %}

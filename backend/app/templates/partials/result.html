@@ -1,0 +1,48 @@
+{% set label, icon, explanation = STATUS_LABELS[result.status] %}
+<article class="result result-{{ result.status }}" aria-labelledby="result-title">
+  <h2 id="result-title" class="badge badge-{{ result.status }}">
+    <span aria-hidden="true">{{ icon }}</span> {{ label }}
+  </h2>
+  <p class="explanation">{{ explanation }}</p>
+
+  {% if result.status != "not_found" %}
+    {% if result.details %}
+      {% set d = result.details %}
+      <dl class="details">
+        <div><dt>Holder</dt><dd>{{ d.holder_name }}</dd></div>
+        <div><dt>Credential</dt><dd>{{ d.title }}</dd></div>
+        <div><dt>Issued on</dt><dd>{{ d.issued_on.isoformat() }}</dd></div>
+        <div><dt>Issuer</dt><dd>{{ d.issuer_name }}{% if d.issuer_domain %} ({{ d.issuer_domain }}){% endif %}</dd></div>
+      </dl>
+    {% else %}
+      <p>The hash is on-chain, but no human-readable details are stored for it.</p>
+    {% endif %}
+    <dl class="details chain">
+      <div><dt>Issuer wallet</dt><dd><code>{{ result.issuer_address }}</code></dd></div>
+      <div><dt>Anchored at</dt><dd>{{ result.issued_at.strftime("%Y-%m-%d %H:%M UTC") if result.issued_at else "—" }}</dd></div>
+      {% if result.details %}
+        <div><dt>Transaction</dt><dd>
+          {% if explorer_url %}<a href="{{ explorer_url }}/tx/{{ result.details.tx_hash }}" rel="noopener" target="_blank">{{ result.details.tx_hash[:18] }}…<span class="visually-hidden"> (opens in a new tab)</span></a>
+          {% else %}<code>{{ result.details.tx_hash }}</code>{% endif %}
+        </dd></div>
+      {% endif %}
+      <div><dt>Contract</dt><dd>
+        {% if explorer_url %}<a href="{{ explorer_url }}/address/{{ result.contract }}" rel="noopener" target="_blank">{{ result.contract }}<span class="visually-hidden"> (opens in a new tab)</span></a>
+        {% else %}<code>{{ result.contract }}</code>{% endif %}
+      </dd></div>
+    </dl>
+    <p class="alert alert-warning" role="note"><strong>This proves the document, not the identity of the person presenting it.</strong> Compare the holder name with an official photo ID.</p>
+  {% else %}
+    <p>If the PDF was re-saved, printed to PDF or edited, its bytes change and the hash no longer matches, even if it looks identical. Ask for the original file, or scan the QR code on the certificate.</p>
+    {% if result.forensics %}
+      {% set f = result.forensics %}
+      {% include "partials/forensics.html" %}
+      {% if ai_enabled and uploaded and not f.ai %}
+        <button type="submit" form="verify-file-form" name="ai" value="true" class="secondary">Run AI review (advisory)</button>
+      {% endif %}
+    {% endif %}
+  {% endif %}
+
+  <p class="hash-line">SHA-256 <code class="hash">{{ result.hash }}</code></p>
+  <p><a href="/v/{{ result.hash }}">Permanent link to this result</a></p>
+</article>
