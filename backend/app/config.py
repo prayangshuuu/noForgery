@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     public_base_url: str = "http://localhost:8000"
     ollama_url: str = ""
     ollama_model: str = "gemma2:9b"
+    forensics_edit_tools: str = (
+        "photoshop,pdfescape,sejda,ilovepdf,smallpdf,pdf-xchange,phantompdf,nitro,"
+        "pdffiller,pdf candy,sodapdf,gimp,inkscape,pdf24"
+    )
     max_upload_mb: int = 10
     rate_limit: str = "30/minute"
     log_level: str = "INFO"
