@@ -30,3 +30,4 @@ docs/PROMPT_CHECKLIST.md
 .pre-commit-cache/
 playwright-report/
 test-results/
+backend/app/abi/NoForgery.json
