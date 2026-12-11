@@ -40,5 +40,28 @@ because it is specific to each deployment. Optional env:
 - `NF_METADATA_BASE_URI`: `tokenURI` prefix
 - `NF_ABI_OUT`: output path
 
-> Sections for running the backend (Phase 3), Docker
+## Running the backend locally
+
+```bash
+cd backend && source .venv/bin/activate
+cp .env.example .env
+# generate secrets
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"  # NF_MASTER_KEY
+python -c "import secrets; print(secrets.token_urlsafe(32))"                               # NF_ADMIN_TOKEN
+# NF_ADMIN_PRIVATE_KEY: for local dev, Hardhat account #0 as printed by `hardhat node`
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+Create an issuer:
+
+```bash
+curl -X POST localhost:8000/api/admin/issuers -H "X-Admin-Token: $NF_ADMIN_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"name":"Example University","domain":"example.edu"}'
+```
+
+Migrations: `alembic upgrade head` on SQLite (dev) or Postgres (`NF_DATABASE_URL`). New
+migration: `alembic revision --autogenerate -m "..."`.
+
+> Sections for Docker
 > Compose, Amoy and CD (Phase 6) are added in those phases.

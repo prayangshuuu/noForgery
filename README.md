@@ -13,9 +13,9 @@ Verify academic credentials without contacting the institution: certificate hash
 ## Quickstart
 
 ```bash
-cd contracts && npm ci && npx hardhat node          # terminal 1
-cd contracts && npx hardhat run scripts/deploy.js --network localhost
-cd backend && cp .env.example .env && pip install -e ".[dev]"
+npm ci && npm run node -w contracts           # terminal 1: local chain
+npm run deploy:local -w contracts             # terminal 2: deploy, writes backend ABI
+cd backend && pip install -e ".[dev]" && cp .env.example .env   # fill secrets
 alembic upgrade head && uvicorn app.main:app --reload
 ```
 

@@ -1,5 +1,191 @@
 # API
 
-> Placeholder. Filled in by Phase 3 (core endpoints), Phase 4 (forensics fields) and Phase 6 (health, limits).
+Base URL: `NF_PUBLIC_BASE_URL` (dev: `http://localhost:8000`). Interactive docs are at `/docs`
+(OpenAPI).
 
-Contents to come: auth headers, every endpoint's request and response with examples, error codes, and the verdict semantics. Overview: `ARCHITECTURE.md` §7.
+## Authentication
+
+| Caller | Header          | Check                                                                                                         |
+| ------ | --------------- | ------------------------------------------------------------------------------------------------------------- |
+| Admin  | `X-Admin-Token` | `hmac.compare_digest` against `NF_ADMIN_TOKEN`. Always 401 if the token is unset.                             |
+| Issuer | `X-API-Key`     | `sha256(key)` looked up among **active** issuers. Keys look like `nf_<43 url-safe chars>` and are shown once. |
+| Public | —               | None. Rate-limited from Phase 6.                                                                              |
+
+Errors look like `{"detail": "...", "code": "<ContractError>"}`. `code` is present only for
+errors raised on-chain.
+
+## Hashes
+
+A credential hash is `sha256(exact PDF bytes)`, written as `0x` followed by 64 hex characters.
+Path parameters accept either case and are normalised to lowercase. Anything else returns
+`422`.
+
+## Verdicts
+
+`status` always comes from the chain (`NoForgery.verify`):
+
+| status           | Meaning                                                               |
+| ---------------- | --------------------------------------------------------------------- |
+| `valid`          | Issued, not revoked, and the issuer is still registered               |
+| `revoked`        | Revoked by its issuer                                                 |
+| `issuer_revoked` | The platform removed the issuer, so none of its credentials are valid |
+| `not_found`      | This exact file or hash was never issued                              |
+
+`details` comes from the database and may be `null` even when the hash exists on-chain, for
+example after a GDPR erasure.
+
+---
+
+## Admin
+
+### `POST /api/admin/issuers` → 201
+
+Creates a custodial wallet, funds it with `NF_ISSUER_FUND_WEI`, calls `addIssuer`, and
+stores the Fernet-encrypted key.
+
+```http
+POST /api/admin/issuers
+X-Admin-Token: ...
+Content-Type: application/json
+
+{"name": "Example University", "domain": "example.edu"}
+```
+
+```json
+{
+  "id": 1,
+  "name": "Example University",
+  "domain": "example.edu",
+  "address": "0x8f3C…",
+  "active": true,
+  "created_at": "2026-12-11T12:00:00Z",
+  "api_key": "nf_…"
+}
+```
+
+`api_key` is returned **only here** and by `rotate-key`.
+
+### `GET /api/admin/issuers` → 200
+
+Returns a list of issuers (no keys).
+
+### `DELETE /api/admin/issuers/{id}` → 200
+
+Calls `removeIssuer` on-chain (if the issuer is still registered) and sets `active=false`.
+All of the issuer's credentials then verify as `issuer_revoked`, and its API key stops
+working.
+
+### `POST /api/admin/issuers/{id}/rotate-key` → 200
+
+Returns `{"api_key": "nf_…"}`. The old key is invalid immediately.
+
+## Issuer
+
+### `POST /api/credentials` → 201
+
+The request is multipart.
+
+| Field         | Type   | Notes                                             |
+| ------------- | ------ | ------------------------------------------------- |
+| `file`        | PDF    | The exact file the holder will present            |
+| `holder_name` | string | Off-chain only                                    |
+| `title`       | string | For example "BSc Computer Science"                |
+| `issued_on`   | date   | `YYYY-MM-DD`                                      |
+| `force`       | bool   | Overrides the high-risk forensics block (Phase 4) |
+
+```bash
+curl -X POST localhost:8000/api/credentials -H "X-API-Key: $KEY" \
+  -F file=@cert.pdf -F holder_name="Ada Lovelace" -F title="BSc Mathematics" -F issued_on=2026-06-30
+```
+
+```json
+{
+  "hash": "0x9c…",
+  "holder_name": "Ada Lovelace",
+  "title": "BSc Mathematics",
+  "issued_on": "2026-06-30",
+  "tx_hash": "0x…",
+  "token_id": "70712…",
+  "forced": false,
+  "forensics": null,
+  "revoked_at": null,
+  "created_at": "…",
+  "verify_url": "http://localhost:8000/v/0x9c…",
+  "qr_url": "http://localhost:8000/api/qr/0x9c….png"
+}
+```
+
+Errors:
+
+- 401: bad key
+- 409: already issued (from the DB, or `code: AlreadyIssued` from the chain)
+- 422: empty file or invalid fields
+- 502: chain unavailable
+
+### `GET /api/credentials` → 200
+
+Returns the caller's own credentials, newest first.
+
+### `POST /api/credentials/{hash}/revoke` → 200
+
+Calls `revoke` with the issuer's wallet and returns the credential with `revoked_at` set.
+
+Errors:
+
+- 403: another issuer's credential
+- 404: unknown hash
+- 409: already revoked
+
+## Public
+
+### `POST /api/verify` (multipart `file`, optional `ai` bool) → 200
+
+### `GET /api/verify/{hash}` → 200
+
+```json
+{
+  "hash": "0x9c…",
+  "status": "valid",
+  "issuer_address": "0x8f3C…",
+  "issued_at": "2026-12-11T12:00:00Z",
+  "details": {
+    "holder_name": "Ada Lovelace",
+    "title": "BSc Mathematics",
+    "issued_on": "2026-06-30",
+    "issuer_name": "Example University",
+    "issuer_domain": "example.edu",
+    "tx_hash": "0x…"
+  },
+  "verify_url": "http://localhost:8000/v/0x9c…",
+  "contract": "0x5FbD…",
+  "forensics": null
+}
+```
+
+For `not_found`, the fields `issuer_address`, `issued_at` and `details` are `null`.
+
+### `GET /api/metadata/{hash}` → 200 or 404
+
+This is the ERC-721 `tokenURI` target. It **never includes the holder name**.
+
+```json
+{
+  "name": "BSc Mathematics",
+  "description": "Academic credential anchored on-chain by noForgery. …",
+  "external_url": "http://localhost:8000/v/0x9c…",
+  "image": "http://localhost:8000/api/qr/0x9c….png",
+  "attributes": [
+    { "trait_type": "status", "value": "valid" },
+    { "trait_type": "issuer", "value": "Example University" },
+    { "trait_type": "title", "value": "BSc Mathematics" },
+    { "trait_type": "issued_on", "value": "2026-06-30" }
+  ]
+}
+```
+
+### `GET /api/qr/{hash}.png` → 200 `image/png`
+
+Returns a QR code that encodes `{NF_PUBLIC_BASE_URL}/v/{hash}`.
+
+> Forensics fields (Phase 4), HTML routes (Phase 5), `/health` and the rate-limit and
+> upload errors (Phase 6) are added in those phases.
