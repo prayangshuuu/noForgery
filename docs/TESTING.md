@@ -69,20 +69,35 @@ and approvals, interface ids, revocation rights, and issuer removal and restorat
 ## UI tests
 
 - `tests/test_ui.py` (TestClient, live chain) covers pages, HTMX partials versus full pages,
-  `HX-Push-Url`, the auth redirect, a bad API key, CSRF rejection (login, issue, revoke),
-  cookie flags, issue, high-risk then force, revoke confirmation and revocation, slip with
-  and without the holder name, rotation ending the session, and logout.
+  `HX-Push-Url`, the sign-in redirect (303, or `HX-Redirect` for HTMX), CSRF rejection on
+  issue and revoke, issue with the list and counts refreshed out of band, search and status
+  filters, high-risk then force, revoke confirmation and revocation, slips with and without
+  the holder name, isolation from another issuer's credentials, API key rotation from the
+  console, and removal of the issuer ending its users' sessions.
+- `tests/test_accounts.py` covers scrypt hashing and malformed hashes, the password policy,
+  temporary passwords, sign-in success and identical failures for unknown emails and wrong
+  passwords, CSRF on sign-in, cookie flags, case-insensitive email, role landing pages, 403
+  across roles, the `next` allowlist, tampered cookies, logout, the forced password change,
+  other sessions ending after a password change, and the `app.cli` commands.
+- `tests/test_admin_console.py` covers every admin page, adding an issuer with its first user
+  (secrets shown once, validation before any chain call), editing details, key rotation,
+  remove and reinstate on-chain, adding, resetting, deactivating and reactivating users,
+  deactivation ending sessions, the self and last-admin guards, credential search across
+  issuers, the activity log, 404s and CSRF.
 - `tests/ui/` (Playwright with pytest-playwright and Chromium) starts its own live server:
   `alembic upgrade head` on a temporary SQLite file, then `uvicorn` against the Hardhat
   fixture.
   - unknown hash → `not_found`, and the URL is pushed to `/v/{hash}`
-  - issuer logs in, issues, sees the credential in the list, `/v/{hash}` shows **Valid**,
-    revokes through the inline confirmation, and the page shows **Revoked**
+  - an admin created with `app.cli` signs in, adds an issuer with its first user and copies
+    the temporary password; that user signs in, must set a new password, issues, sees the
+    list and counts update, `/v/{hash}` shows **Valid**, revokes through the inline
+    confirmation, and the page shows **Revoked**
   - uploading an unknown PDF shows forensics and moves focus to the result region
   - 375 px mobile viewport has no horizontal overflow; screenshot at
     `backend/test-results/mobile-verify.png`
   - **axe-core** (from `node_modules/axe-core`, evaluated through CDP) finds no serious or
-    critical violations on the verify, login, result and dashboard pages
+    critical violations on the verify, sign-in, password, result, issuer console and every
+    admin console page
 
 ```bash
 cd backend && python -m playwright install chromium   # once
@@ -135,8 +150,8 @@ The prettier and solhint hooks use the local `node_modules`, so run `npm ci` fir
 
 ## Current test counts
 
-| Suite                         | Tests                                                                    |
-| ----------------------------- | ------------------------------------------------------------------------ |
-| Contracts (Hardhat)           | 22 (100% lines, branches, functions)                                     |
-| Backend unit and integration  | 121 (security, forensics, AI, migrations, hardening, e2e, UI TestClient) |
-| Playwright (Chromium and axe) | 5                                                                        |
+| Suite                         | Tests                                                                                        |
+| ----------------------------- | -------------------------------------------------------------------------------------------- |
+| Contracts (Hardhat)           | 22 (100% lines, branches, functions)                                                         |
+| Backend unit and integration  | 163 (security, accounts, consoles, forensics, AI, migrations, hardening, e2e, UI TestClient) |
+| Playwright (Chromium and axe) | 5                                                                                            |

@@ -12,9 +12,11 @@ import httpx
 import pytest
 from cryptography.fernet import Fernet
 
-from tests.conftest import ADMIN_TOKEN, ROOT
+from tests.conftest import ADMIN_TOKEN, PASSWORD, ROOT
 
 BACKEND = ROOT / "backend"
+ADMIN_EMAIL = "admin@playwright.test"
+LIVE_ENV: dict[str, str] = {}
 
 
 def _free_port() -> int:
@@ -43,6 +45,7 @@ def live_server(hardhat: dict[str, str], tmp_path_factory) -> Iterator[str]:
         "NF_RATE_LIMIT_UPLOAD": "1000/minute",
         "NF_RATE_LIMIT_LOGIN": "1000/minute",
     }
+    LIVE_ENV.update(env)
     subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, env=env, check=True
     )
@@ -78,15 +81,34 @@ def base_url(live_server: str) -> str:
 
 
 @pytest.fixture(scope="session")
-def api_key(live_server: str) -> str:
-    r = httpx.post(
-        f"{live_server}/api/admin/issuers",
-        json={"name": "Playwright University", "domain": "pw.edu"},
-        headers={"X-Admin-Token": ADMIN_TOKEN},
-        timeout=60,
+def admin_email(live_server: str) -> str:
+    """First admin, created the way an operator would: with the CLI."""
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "app.cli",
+            "create-admin",
+            "--email",
+            ADMIN_EMAIL,
+            "--name",
+            "Playwright Admin",
+            "--password-stdin",
+        ],
+        cwd=BACKEND,
+        env=LIVE_ENV,
+        input=PASSWORD + "\n",
+        text=True,
+        check=True,
     )
-    r.raise_for_status()
-    return r.json()["api_key"]
+    return ADMIN_EMAIL
+
+
+def sign_in(page, base_url: str, email: str, password: str = PASSWORD) -> None:
+    page.goto(base_url + "/login")
+    page.get_by_label("Email").fill(email)
+    page.get_by_label("Password").fill(password)
+    page.get_by_role("button", name="Sign in").click()
 
 
 AXE = (ROOT / "node_modules" / "axe-core" / "axe.min.js").read_text()

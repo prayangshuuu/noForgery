@@ -15,6 +15,7 @@ Verify academic credentials without contacting the institution: certificate hash
 ```bash
 cp .env.example .env            # fill POSTGRES_PASSWORD, NF_ADMIN_TOKEN, NF_MASTER_KEY
 docker compose up -d --build --wait && curl localhost:8000/health
+docker compose exec api python -m app.cli create-admin --email you@example.edu --name "Your Name"
 ```
 
 Or run it without Docker:
@@ -23,10 +24,13 @@ Or run it without Docker:
 npm ci && npm run node -w contracts           # terminal 1: local chain
 npm run deploy:local -w contracts             # terminal 2: deploy, writes backend ABI
 cd backend && pip install -e ".[dev]" && cp .env.example .env   # fill secrets
-alembic upgrade head && uvicorn app.main:app --reload
+alembic upgrade head && python -m app.cli create-admin --email you@example.edu --name "Your Name"
+uvicorn app.main:app --reload
 ```
 
-Open http://localhost:8000 to verify, or http://localhost:8000/issuer for the issuer dashboard.
+Open http://localhost:8000 to verify a credential, or sign in at http://localhost:8000/login.
+Admins add issuers and their users in the admin console; each issuer user signs in with a
+temporary password, chooses their own, and then issues and revokes credentials.
 
 ## Docs
 

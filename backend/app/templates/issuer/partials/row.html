@@ -1,23 +1,22 @@
+{% import "macros.html" as ui with context %}
 <tr id="row-{{ c.hash }}">
-  <td data-label="Credential">{{ c.title }}<br><code class="hash">{{ c.hash[:18] }}…</code></td>
+  <td data-label="Credential">{{ c.title }}<br><code class="hash">{{ c.hash|short(12, 8) }}</code></td>
   <td data-label="Holder">{{ c.holder_name }}</td>
-  <td data-label="Issued on">{{ c.issued_on.isoformat() }}</td>
-  <td data-label="Status">
-    {% if c.revoked_at %}<span class="badge badge-revoked"><span aria-hidden="true">✕</span> Revoked</span>
-    {% else %}<span class="badge badge-valid"><span aria-hidden="true">✓</span> Issued</span>{% endif %}
-    {% if c.forced %}<span class="sev sev-high">forced</span>{% endif %}
-  </td>
-  <td data-label="Actions" id="actions-{{ c.hash }}" class="actions">
+  <td data-label="Issued on"><span class="text-label">{{ c.issued_on.isoformat() }}</span></td>
+  <td data-label="Status"><div class="chips">{{ ui.credential_status(c) }}</div></td>
+  <td data-label="Actions" id="actions-{{ c.hash }}">
     {% if row_error %}<p class="alert alert-error text-small" role="alert">{{ row_error }}</p>{% endif %}
-    <a href="/v/{{ c.hash }}">Verify<span class="visually-hidden"> {{ c.title }}</span></a>
-    <a href="/api/qr/{{ c.hash }}.png" download="noforgery-{{ c.hash[:10] }}.png">QR<span class="visually-hidden"> code for {{ c.title }}</span></a>
-    <form class="inline" action="/issuer/credentials/{{ c.hash }}/slip" method="get">
-      <label class="check"><input type="checkbox" name="holder" value="true"> with name</label>
-      <button type="submit" class="link">Slip<span class="visually-hidden"> for {{ c.title }}</span></button>
-    </form>
-    {% if not c.revoked_at %}
-      <a class="danger-link" href="/issuer/credentials/{{ c.hash }}/revoke"
-         hx-get="/issuer/credentials/{{ c.hash }}/revoke" hx-target="#actions-{{ c.hash }}">Revoke<span class="visually-hidden"> {{ c.title }}</span></a>
-    {% endif %}
+    <div class="actions">
+      <a href="/v/{{ c.hash }}">Verify<span class="visually-hidden"> {{ c.title }}</span></a>
+      <a href="/api/qr/{{ c.hash }}.png" download="noforgery-{{ c.hash[:10] }}.png">QR<span class="visually-hidden"> code for {{ c.title }}</span></a>
+      <form class="inline" action="/issuer/credentials/{{ c.hash }}/slip" method="get">
+        <label class="check text-small"><input type="checkbox" name="holder" value="true"> with name</label>
+        <button type="submit" class="link">Slip<span class="visually-hidden"> for {{ c.title }}</span></button>
+      </form>
+      {% if not c.revoked_at %}
+        <a class="danger-link" href="/issuer/credentials/{{ c.hash }}/revoke"
+           hx-get="/issuer/credentials/{{ c.hash }}/revoke" hx-target="#actions-{{ c.hash }}">Revoke<span class="visually-hidden"> {{ c.title }}</span></a>
+      {% endif %}
+    </div>
   </td>
 </tr>

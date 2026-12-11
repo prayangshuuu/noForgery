@@ -1,16 +1,14 @@
-import logging
+"""Admin JSON API (X-Admin-Token), for automation. The admin console offers the same actions."""
 
-from eth_account import Account
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import select
 
 from app.models import Issuer
 from app.schemas import ApiKeyOut, IssuerCreate, IssuerCreated, IssuerOut
-from app.security import AdminDep, DbDep, hash_api_key, new_api_key
-from app.services import crypto
-from app.services.chain import get_chain
+from app.security import AdminDep, DbDep
+from app.services import issuers
+from app.services.audit import API_ADMIN_ACTOR
 
-log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
@@ -22,23 +20,25 @@ def _get(db: DbDep, issuer_id: int) -> Issuer:
 
 
 @router.post("/issuers", status_code=201, response_model=IssuerCreated)
-def create_issuer(body: IssuerCreate, _: AdminDep, db: DbDep) -> IssuerCreated:
-    chain = get_chain()
-    account = Account.create()
-    api_key = new_api_key()
-    issuer = Issuer(
-        name=body.name,
-        domain=body.domain,
-        address=account.address,
-        encrypted_key=crypto.encrypt(account.key.to_0x_hex()),
-        api_key_hash=hash_api_key(api_key),
+def create_issuer(body: IssuerCreate, _: AdminDep, db: DbDep, request: Request) -> IssuerCreated:
+    try:
+        created = issuers.create(
+            db,
+            name=body.name,
+            domain=body.domain,
+            contact_name=body.contact_name,
+            contact_email=body.contact_email,
+            actor=API_ADMIN_ACTOR,
+            request=request,
+        )
+    except issuers.IssuerError as exc:
+        raise HTTPException(exc.status, exc.detail) from exc
+    return IssuerCreated(
+        **IssuerOut.model_validate(created.issuer).model_dump(),
+        api_key=created.api_key,
+        contact_email=created.user.email if created.user else None,
+        temporary_password=created.temporary_password,
     )
-    chain.fund(account.address)
-    chain.add_issuer(account.address, body.name)
-    db.add(issuer)
-    db.commit()
-    log.info("issuer created id=%s address=%s", issuer.id, issuer.address)
-    return IssuerCreated(**IssuerOut.model_validate(issuer).model_dump(), api_key=api_key)
 
 
 @router.get("/issuers", response_model=list[IssuerOut])
@@ -47,22 +47,14 @@ def list_issuers(_: AdminDep, db: DbDep) -> list[Issuer]:
 
 
 @router.delete("/issuers/{issuer_id}", response_model=IssuerOut)
-def remove_issuer(issuer_id: int, _: AdminDep, db: DbDep) -> Issuer:
+def remove_issuer(issuer_id: int, _: AdminDep, db: DbDep, request: Request) -> Issuer:
     issuer = _get(db, issuer_id)
-    chain = get_chain()
-    if chain.is_issuer(issuer.address):
-        chain.remove_issuer(issuer.address)
-    issuer.active = False
-    db.commit()
-    log.info("issuer removed id=%s", issuer.id)
+    if issuer.active:
+        issuers.remove(db, issuer, actor=API_ADMIN_ACTOR, request=request)
     return issuer
 
 
 @router.post("/issuers/{issuer_id}/rotate-key", response_model=ApiKeyOut)
-def rotate_key(issuer_id: int, _: AdminDep, db: DbDep) -> ApiKeyOut:
+def rotate_key(issuer_id: int, _: AdminDep, db: DbDep, request: Request) -> ApiKeyOut:
     issuer = _get(db, issuer_id)
-    api_key = new_api_key()
-    issuer.api_key_hash = hash_api_key(api_key)
-    db.commit()
-    log.info("issuer api key rotated id=%s", issuer.id)
-    return ApiKeyOut(api_key=api_key)
+    return ApiKeyOut(api_key=issuers.rotate_key(db, issuer, actor=API_ADMIN_ACTOR, request=request))

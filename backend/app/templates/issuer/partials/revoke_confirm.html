@@ -1,7 +1,9 @@
 <form class="confirm" action="/issuer/credentials/{{ c.hash }}/revoke" method="post"
       hx-post="/issuer/credentials/{{ c.hash }}/revoke" hx-target="#row-{{ c.hash }}" hx-swap="outerHTML">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <p role="alert">Revoke <strong>{{ c.title }}</strong> for {{ c.holder_name }}? This is permanent and recorded on-chain.</p>
-  <button type="submit" class="danger">Confirm revoke</button>
-  <a href="/issuer">Cancel</a>
+  <p role="alert" class="text-small">Revoke <strong>{{ c.title }}</strong> for {{ c.holder_name }}? This is permanent and recorded on-chain.</p>
+  <div class="actions">
+    <button type="submit" class="danger">Confirm revoke</button>
+    <a href="/issuer/credentials">Cancel</a>
+  </div>
 </form>

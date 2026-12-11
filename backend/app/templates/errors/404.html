@@ -1,0 +1,8 @@
+{% extends "layouts/console.html" %}
+{% block title %}Not found{% endblock %}
+{% block console %}
+  <p class="text-label">Error 404</p>
+  <h1 class="text-h1">That {{ what or "page" }} doesn’t exist</h1>
+  <p class="text-secondary">It may have been removed, or the link is incomplete.</p>
+  <a class="button secondary" href="/admin">Back to overview</a>
+{% endblock %}

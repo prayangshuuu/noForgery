@@ -1,0 +1,43 @@
+{% extends "layouts/console.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}Add issuer{% endblock %}
+{% block console %}
+  {{ ui.page_header("Issuers", "Add issuer", "Creates a wallet for the institution, funds it, grants it the issuer role on-chain and generates an API key.") }}
+  {% if error %}{% include "partials/error.html" %}{% endif %}
+  <form class="card form-stack" action="/admin/issuers" method="post" data-busy="create-busy">
+    {{ ui.csrf() }}
+    <fieldset>
+      <legend class="text-h3">Institution</legend>
+      <div class="form-grid">
+        <div class="field">
+          <label for="name">Name</label>
+          <input id="name" name="name" type="text" maxlength="200" required value="{{ form.name or '' }}" placeholder="University of Example">
+        </div>
+        <div class="field">
+          <label for="domain">Domain</label>
+          <input id="domain" name="domain" type="text" maxlength="200" value="{{ form.domain or '' }}" placeholder="example.edu" aria-describedby="domain-hint">
+          <p id="domain-hint" class="hint text-small">Shown to verifiers next to the institution’s name.</p>
+        </div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend class="text-h3">First console user</legend>
+      <p class="text-small text-secondary">Optional. They receive a temporary password and choose their own when they first sign in.</p>
+      <div class="form-grid">
+        <div class="field">
+          <label for="contact_name">Full name</label>
+          <input id="contact_name" name="contact_name" type="text" maxlength="200" value="{{ form.contact_name or '' }}" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="contact_email">Email</label>
+          <input id="contact_email" name="contact_email" type="email" maxlength="254" value="{{ form.contact_email or '' }}" autocomplete="off">
+        </div>
+      </div>
+    </fieldset>
+    <div class="form-actions">
+      <button type="submit">Add issuer</button>
+      <a class="button secondary" href="/admin/issuers">Cancel</a>
+      <span id="create-busy" class="busy text-small" role="status" hidden>Funding the wallet and writing to the blockchain…</span>
+    </div>
+  </form>
+{% endblock %}

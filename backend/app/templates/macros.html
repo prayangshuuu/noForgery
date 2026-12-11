@@ -1,0 +1,66 @@
+{% macro page_header(eyebrow, title, description=None) -%}
+  <header class="page-header">
+    <div>
+      <p class="text-label">{{ eyebrow }}</p>
+      <h1 class="text-h1">{{ title }}</h1>
+      {% if description %}<p class="text-secondary">{{ description }}</p>{% endif %}
+    </div>
+    {% if caller %}<div class="page-actions">{{ caller() }}</div>{% endif %}
+  </header>
+{%- endmacro %}
+
+{% macro stat(label, value, hint=None) -%}
+  <div class="stat">
+    <dt class="text-label">{{ label }}</dt>
+    <dd class="text-h2">{{ value }}</dd>
+    {% if hint %}<dd class="text-small text-secondary">{{ hint }}</dd>{% endif %}
+  </div>
+{%- endmacro %}
+
+{% macro secret(label, value, id) -%}
+  <div class="secret">
+    <p class="text-label" id="{{ id }}-label">{{ label }}</p>
+    <div class="secret-value">
+      <code id="{{ id }}" aria-labelledby="{{ id }}-label">{{ value }}</code>
+      <button type="button" class="secondary" data-copy="{{ id }}">Copy<span class="visually-hidden"> {{ label|lower }}</span></button>
+    </div>
+  </div>
+{%- endmacro %}
+
+{% macro credential_status(c) -%}
+  {% if c.revoked_at %}<span class="badge badge-revoked">Revoked</span>
+  {% else %}<span class="badge badge-valid">Active</span>{% endif %}
+  {% if c.forced %}<span class="badge badge-not_found">Override</span>{% endif %}
+{%- endmacro %}
+
+{% macro active_status(active, on="Active", off="Inactive") -%}
+  {% if active %}<span class="badge badge-valid">{{ on }}</span>
+  {% else %}<span class="badge badge-revoked">{{ off }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro csrf() -%}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+{%- endmacro %}
+
+{% macro pagination(page, noun) -%}
+  {% if page.total %}
+    <nav class="pagination" aria-label="Pagination">
+      <p class="text-small text-secondary">Showing {{ page.first }}–{{ page.last }} of {{ page.total }} {{ noun }}</p>
+      {% if page.pages > 1 %}
+        <ul>
+          {% if page.page > 1 %}<li><a href="{{ page.url(page.page - 1) }}" rel="prev">Previous</a></li>{% endif %}
+          <li class="text-label">Page {{ page.page }} of {{ page.pages }}</li>
+          {% if page.page < page.pages %}<li><a href="{{ page.url(page.page + 1) }}" rel="next">Next</a></li>{% endif %}
+        </ul>
+      {% endif %}
+    </nav>
+  {% endif %}
+{%- endmacro %}
+
+{% macro empty(title, text) -%}
+  <div class="empty">
+    <p class="text-h3">{{ title }}</p>
+    <p class="text-secondary">{{ text }}</p>
+    {% if caller %}{{ caller() }}{% endif %}
+  </div>
+{%- endmacro %}

@@ -1,0 +1,30 @@
+{% extends "layouts/console.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}API access{% endblock %}
+{% block console %}
+  {{ ui.page_header("Issuer console", "API access", "Issue and revoke credentials from your own systems.") }}
+  {% if api_key %}
+    <div class="alert alert-warning" role="note">
+      <p><strong>Copy this key now.</strong> It is shown only once. The previous key no longer works.</p>
+    </div>
+    <div class="card secrets">{{ ui.secret("API key", api_key, "api-key") }}</div>
+  {% endif %}
+  <section class="card" aria-labelledby="usage-title">
+    <h2 id="usage-title" class="text-h3">Using the API</h2>
+    <p class="text-secondary">Send the key in the <code>X-API-Key</code> header. The full reference is at <a href="/docs">/docs</a>.</p>
+    <pre class="snippet"><code>curl -X POST {{ base_url }}/api/credentials \
+  -H "X-API-Key: $NOFORGERY_API_KEY" \
+  -F file=@certificate.pdf \
+  -F holder_name="Ada Lovelace" \
+  -F title="BSc Mathematics" \
+  -F issued_on=2026-06-30</code></pre>
+  </section>
+  <section class="card" aria-labelledby="rotate-title">
+    <h2 id="rotate-title" class="text-h3">Generate a new key</h2>
+    <p class="text-secondary">Keys are stored only as a hash, so a lost key cannot be shown again. Generating a new one stops the current key immediately.</p>
+    <form action="/issuer/api/rotate" method="post">
+      {{ ui.csrf() }}
+      <button type="submit" class="secondary">Generate new API key</button>
+    </form>
+  </section>
+{% endblock %}

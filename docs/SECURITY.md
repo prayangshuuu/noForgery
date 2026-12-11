@@ -52,7 +52,7 @@ A registered issuer sells fake certificates.
 | `removeIssuer` makes every credential from that issuer `issuer_revoked` at once              | `NoForgery.sol::verify`, `routers/admin.py::remove_issuer` | `NoForgery.test.js` "issuer removal", `test_e2e.py::test_remove_issuer_gives_issuer_revoked` |
 | Each issuer signs with its own wallet, so every issue is a public event tied to that address | `services/chain.py::issue`                                 | `NoForgery.test.js` "issues, emits events"                                                   |
 | Issuers can only revoke their own credentials (on-chain and in the API)                      | `NoForgery.sol::revoke`, `services/issuance.py::revoke`    | `test_e2e.py::test_cannot_revoke_other_issuers_credential`                                   |
-| A removed issuer's API key and web session stop working                                      | `security.py::issuer_for_key`, `web.py::current_issuer`    | `test_e2e.py` (401 after removal), `test_ui.py::test_rotated_key_ends_session`               |
+| A removed issuer's API key and its users' sessions stop working                              | `security.py::issuer_for_key`, `web.py::current_user`      | `test_e2e.py` (401 after removal), `test_ui.py::test_removed_issuer_ends_console_sessions`   |
 
 **Residual risk:** forgeries stay `valid` until the issuer is removed. Later scope adds a
 multisig admin and an issuer audit dashboard.
@@ -61,13 +61,14 @@ multisig admin and an issuer audit dashboard.
 
 An attacker issues or revokes credentials as an issuer.
 
-| Control                                                                                             | Where                                         | Test                                                                                                       |
-| --------------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Keys are 256-bit random, and only `sha256(key)` is stored                                           | `security.py`                                 | `test_security.py::test_api_keys_are_random_and_hashed`, `test_e2e.py::test_private_key_encrypted_at_rest` |
-| Admin can rotate a key; the old key and its sessions die at once                                    | `routers/admin.py::rotate_key`, `web.py`      | `test_e2e.py::test_rotate_key`, `test_ui.py::test_rotated_key_ends_session`                                |
-| Login is rate-limited (`NF_RATE_LIMIT_LOGIN`)                                                       | `ratelimit.py`, `routers/ui.py::login_submit` | `test_hardening.py::test_login_rate_limit`                                                                 |
-| Forensics gate blocks high-risk files at issuance                                                   | `services/issuance.py`                        | `test_e2e_forensics.py::test_high_risk_issuance_blocked`                                                   |
-| Every request is logged with a request id, method, path and status; keys and names are never logged | `middleware.py`, `logging_setup.py`           | `test_hardening.py::test_access_log_has_no_secrets`                                                        |
+| Control                                                                                             | Where                                | Test                                                                                                       |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Keys are 256-bit random, and only `sha256(key)` is stored                                           | `security.py`                        | `test_security.py::test_api_keys_are_random_and_hashed`, `test_e2e.py::test_private_key_encrypted_at_rest` |
+| Admins and issuers can rotate a key; the old key dies at once                                       | `services/issuers.py::rotate_key`    | `test_e2e.py::test_rotate_key`, `test_ui.py::test_rotating_api_key_from_console`                           |
+| API keys are for integrations only; people sign in with email and password                          | `routers/auth_ui.py`                 | `test_accounts.py`                                                                                         |
+| Sign-in is rate-limited (`NF_RATE_LIMIT_LOGIN`)                                                     | `ratelimit.py`, `routers/auth_ui.py` | `test_hardening.py::test_login_rate_limit`                                                                 |
+| Forensics gate blocks high-risk files at issuance                                                   | `services/issuance.py`               | `test_e2e_forensics.py::test_high_risk_issuance_blocked`                                                   |
+| Every request is logged with a request id, method, path and status; keys and names are never logged | `middleware.py`, `logging_setup.py`  | `test_hardening.py::test_access_log_has_no_secrets`                                                        |
 
 **Residual risk:** fakes can be issued until the theft is detected. Later scope adds key
 scopes and an IP allowlist.
@@ -127,9 +128,26 @@ presentations.
 
 - API keys are `nf_` followed by `secrets.token_urlsafe(32)`. Only the SHA-256 is stored, and
   the key is shown once. Removing the issuer deactivates the key.
-- The issuer web session is an `itsdangerous`-signed `nf_session` cookie with `HttpOnly`,
+- People sign in to the consoles with email and password. Two roles exist: `admin` (manages
+  issuers and users) and `issuer` (belongs to one issuer; issues and revokes its credentials).
+  Role checks run on every console route; crossing roles gives a 403.
+- Passwords are hashed with scrypt (N=2^15, r=8, p=1, 16-byte salt), stored in a
+  self-describing format so parameters can be raised later. New passwords need at least 12
+  characters. Unknown emails are checked against a dummy hash, so timing does not reveal which
+  accounts exist, and every failure shows the same message.
+- Accounts created by an admin get a temporary password, shown once, that must be changed
+  before anything else. Admins can reset passwords and deactivate accounts, but not their own,
+  and the last active admin cannot be deactivated. `python -m app.cli` creates the first admin
+  and recovers access; it never takes passwords as arguments.
+- The session is an `itsdangerous`-signed `nf_session` cookie with `HttpOnly`,
   `SameSite=Strict`, and `Secure` when `NF_PUBLIC_BASE_URL` is https. It lasts
-  `NF_SESSION_MAX_AGE` and holds the issuer id plus a prefix of the key hash.
+  `NF_SESSION_MAX_AGE` and holds the user id plus a fingerprint of the password hash, so a
+  password change or reset ends every other session. Deactivating a user or removing their
+  issuer ends theirs at the next request.
+- After sign-in, `next` is honoured only for paths inside the user's own console.
+- Sign-ins, failed sign-ins, account changes, issuer changes, key rotations and credential
+  actions are recorded in `audit_events` with the actor and IP address, and shown in the admin
+  activity log. Failed sign-ins record the attempted email, never the password.
 - Revocation is confirmed inline (no `confirm()`). Verification slips leave out the holder
   name unless the issuer opts in.
 

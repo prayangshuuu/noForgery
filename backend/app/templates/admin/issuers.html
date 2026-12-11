@@ -1,0 +1,31 @@
+{% extends "layouts/console.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}Issuers{% endblock %}
+{% block console %}
+  {% call ui.page_header("Administration", "Issuers", "Institutions allowed to anchor credentials on-chain.") %}
+    <a class="button" href="/admin/issuers/new">Add issuer</a>
+  {% endcall %}
+  {% if rows %}
+    <table class="table">
+      <caption class="visually-hidden">Issuers</caption>
+      <thead>
+        <tr><th scope="col">Institution</th><th scope="col">Wallet</th><th scope="col">Credentials</th><th scope="col">Users</th><th scope="col">Status</th></tr>
+      </thead>
+      <tbody>
+        {% for issuer, n_creds, n_users in rows %}
+          <tr>
+            <td data-label="Institution"><a href="/admin/issuers/{{ issuer.id }}">{{ issuer.name }}</a>{% if issuer.domain %}<br><span class="text-secondary">{{ issuer.domain }}</span>{% endif %}</td>
+            <td data-label="Wallet"><code>{{ issuer.address|short }}</code></td>
+            <td data-label="Credentials">{{ n_creds }}</td>
+            <td data-label="Users">{{ n_users }}</td>
+            <td data-label="Status">{{ ui.active_status(issuer.active, "Active", "Removed") }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    {% call ui.empty("No issuers yet", "Add the first institution to let it issue credentials.") %}
+      <a class="button" href="/admin/issuers/new">Add issuer</a>
+    {% endcall %}
+  {% endif %}
+{% endblock %}

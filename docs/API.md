@@ -48,7 +48,12 @@ POST /api/admin/issuers
 X-Admin-Token: ...
 Content-Type: application/json
 
-{"name": "Example University", "domain": "example.edu"}
+{
+  "name": "Example University",
+  "domain": "example.edu",
+  "contact_name": "Grace Hopper",
+  "contact_email": "registrar@example.edu"
+}
 ```
 
 ```json
@@ -59,11 +64,17 @@ Content-Type: application/json
   "address": "0x8f3C…",
   "active": true,
   "created_at": "2026-12-11T12:00:00Z",
-  "api_key": "nf_…"
+  "api_key": "nf_…",
+  "contact_email": "registrar@example.edu",
+  "temporary_password": "k7Qe-…"
 }
 ```
 
-`api_key` is returned **only here** and by `rotate-key`.
+`api_key` is returned **only here** and by `rotate-key`. `contact_name` and `contact_email`
+are optional: when given, a console user is created for the issuer and its
+`temporary_password` is returned once. That user must choose a new password at first sign-in.
+Input is validated before anything is written to the chain, so a duplicate email fails with
+409 and no wallet is created.
 
 ### `GET /api/admin/issuers` → 200
 
@@ -260,16 +271,39 @@ services as the JSON API.
 | POST     | `/verify/file`                                  | —              | Upload form. HTMX gets the result partial; without JS, the full page. `ai=true` runs the advisory review. |
 | POST     | `/verify/hash`                                  | —              | Hash form. HTMX gets the partial plus `HX-Push-Url: /v/{hash}`; without JS, a 303 to `/v/{hash}`.         |
 | GET      | `/v/{hash}`                                     | —              | Deep link (the QR target). 404 for a malformed hash.                                                      |
-| GET/POST | `/issuer/login`                                 | CSRF           | API key → signed session cookie                                                                           |
-| POST     | `/issuer/logout`                                | session + CSRF | Clears the session                                                                                        |
-| GET      | `/issuer`                                       | session        | Dashboard: issue form and credential list                                                                 |
-| POST     | `/issuer/issue`                                 | session + CSRF | Issue. 201 success, 422 high risk (offers "issue anyway" with `force=true`), 4xx errors                   |
-| GET      | `/issuer/credentials/{hash}/revoke`             | session        | Inline confirmation (HTMX) or a confirmation page                                                         |
-| POST     | `/issuer/credentials/{hash}/revoke`             | session + CSRF | Revoke; returns the updated row (HTMX) or a 303                                                           |
-| GET      | `/issuer/credentials/{hash}/slip[?holder=true]` | session        | Printable slip with QR. The holder name appears only with `holder=true`.                                  |
+| GET/POST | `/login`                                        | CSRF           | Email and password → signed session cookie; admins land on `/admin`, issuer users on `/issuer`            |
+| POST     | `/logout`                                       | session + CSRF | Clears the session                                                                                        |
+| GET/POST | `/account/password`                             | session + CSRF | Change password. Required first after a temporary password.                                               |
+| GET      | `/issuer`                                       | issuer + CSRF  | Issuer overview: counts, issue form, recent credentials                                                   |
+| GET      | `/issuer/credentials[?q=&status=&page=]`        | issuer         | Search and filter the issuer's credentials, 25 per page                                                   |
+| POST     | `/issuer/issue`                                 | issuer + CSRF  | Issue. 201 success, 422 high risk (offers "issue anyway" with `force=true`), 4xx errors                   |
+| GET      | `/issuer/credentials/{hash}/revoke`             | issuer         | Inline confirmation (HTMX) or a confirmation page                                                         |
+| POST     | `/issuer/credentials/{hash}/revoke`             | issuer + CSRF  | Revoke; returns the updated row (HTMX) or a 303                                                           |
+| GET      | `/issuer/credentials/{hash}/slip[?holder=true]` | issuer         | Printable slip with QR. The holder name appears only with `holder=true`.                                  |
+| GET/POST | `/issuer/api`, `/issuer/api/rotate`             | issuer + CSRF  | API usage and a new API key, shown once                                                                   |
+| GET      | `/admin`                                        | admin          | Overview: counts, chain status, admin wallet balance, recent activity and credentials                     |
+| GET/POST | `/admin/issuers`, `/admin/issuers/new`          | admin + CSRF   | List issuers; add one (wallet, funding, `addIssuer`, API key, optional first user)                        |
+| GET/POST | `/admin/issuers/{id}[/details\|/users]`         | admin + CSRF   | Issuer detail: wallet and role on-chain, edit details, add users                                          |
+| GET/POST | `/admin/issuers/{id}/rotate-key`                | admin + CSRF   | Confirm, then show a new API key once                                                                     |
+| GET/POST | `/admin/issuers/{id}/remove`, `…/reinstate`     | admin + CSRF   | `removeIssuer` after confirmation; `addIssuer` again to reinstate                                         |
+| GET      | `/admin/credentials[?q=&issuer=&status=&page=]` | admin          | Every credential, searchable and filterable                                                               |
+| GET/POST | `/admin/users`                                  | admin + CSRF   | Every console user; add an admin                                                                          |
+| POST     | `/admin/users/{id}/reset-password`              | admin + CSRF   | Temporary password, shown once                                                                            |
+| POST     | `/admin/users/{id}/deactivate`, `…/activate`    | admin + CSRF   | Deactivate (not yourself, not the last admin) or reactivate                                               |
+| GET      | `/admin/activity[?issuer=&page=]`               | admin          | Activity log                                                                                              |
 
-Unauthenticated `/issuer*` requests get a 303 to `/issuer/login`. A request with a missing or
-wrong CSRF token gets a 403.
+Unauthenticated console requests get a 303 to `/login?next=…` (HTMX requests get an
+`HX-Redirect`). Signing in to the other role's console gives a 403. A missing or wrong CSRF
+token gives a 403. `/issuer/login` permanently redirects to `/login`.
+
+The first admin is created on the server:
+
+```bash
+python -m app.cli create-admin --email ops@example.edu --name "Platform Ops"
+python -m app.cli reset-password --email ops@example.edu   # recovery
+```
+
+Both prompt for the password (or read it from stdin with `--password-stdin`).
 
 ## Operations
 
@@ -298,7 +332,7 @@ generated. Security headers are listed in `SECURITY.md`.
 | `NF_RATE_LIMIT`        | `30/minute` | `GET /api/verify/{hash}`, `/api/metadata/*`, `/api/qr/*`, `/v/{hash}`, `POST /verify/hash` |
 | `NF_RATE_LIMIT_UPLOAD` | `10/minute` | `POST /api/verify`, `POST /verify/file`                                                    |
 | `NF_RATE_LIMIT_AI`     | `3/minute`  | Additional quota when `ai=true`                                                            |
-| `NF_RATE_LIMIT_LOGIN`  | `10/minute` | `POST /issuer/login`                                                                       |
+| `NF_RATE_LIMIT_LOGIN`  | `10/minute` | `POST /login`                                                                              |
 
 `NF_RATE_LIMIT_ENABLED=false` disables all limits, for example behind a gateway that
 already enforces them. Authenticated issuer and admin API routes are size-capped but not

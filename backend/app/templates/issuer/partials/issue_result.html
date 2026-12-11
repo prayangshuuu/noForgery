@@ -20,4 +20,5 @@
 {% endif %}
 {% if oob %}
   {% with oob_swap=True %}{% include "issuer/partials/list.html" %}{% endwith %}
+  {% include "issuer/partials/stats.html" %}
 {% endif %}

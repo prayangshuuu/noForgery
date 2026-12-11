@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+  {% if viewer and viewer.role == ROLE_ADMIN %}
+    {% set nav_title = "Administration" %}
+    {% set items = [
+      ("/admin", "overview", "Overview"),
+      ("/admin/issuers", "issuers", "Issuers"),
+      ("/admin/credentials", "credentials", "Credentials"),
+      ("/admin/users", "users", "Users"),
+      ("/admin/activity", "activity", "Activity"),
+    ] %}
+  {% else %}
+    {% set nav_title = viewer.issuer.name if viewer and viewer.issuer else "Issuer" %}
+    {% set items = [
+      ("/issuer", "overview", "Overview"),
+      ("/issuer/credentials", "credentials", "Credentials"),
+      ("/issuer/api", "api", "API access"),
+    ] %}
+  {% endif %}
+  <div class="console">
+    <nav class="console-nav" aria-label="Console">
+      <p class="text-label">{{ nav_title }}</p>
+      <ul>
+        {% for href, key, label in items %}
+          <li><a href="{{ href }}"{% if section == key %} aria-current="page"{% endif %}>{{ label }}</a></li>
+        {% endfor %}
+      </ul>
+      {% if viewer %}
+        <div class="console-user">
+          <p class="text-small">{{ viewer.name }}</p>
+          <p class="text-small text-secondary mono-wrap">{{ viewer.email }}</p>
+        </div>
+      {% endif %}
+    </nav>
+    <div class="console-main">
+      {% if notice %}<div class="alert alert-success" role="status"><p>{{ notice }}</p></div>{% endif %}
+      {% block console %}{% endblock %}
+    </div>
+  </div>
+{% endblock %}

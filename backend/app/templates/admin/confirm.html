@@ -1,0 +1,31 @@
+{% extends "layouts/console.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}Confirm{% endblock %}
+{% block console %}
+  {% if action == "remove" %}
+    {{ ui.page_header(issuer.name, "Remove this issuer?") }}
+    <div class="card danger-zone">
+      <p>The issuer role is revoked on-chain. All <strong>{{ issuer.name }}</strong> credentials will verify as “Issuer revoked” and its users will be signed out. You can reinstate the issuer later.</p>
+      <form action="/admin/issuers/{{ issuer.id }}/remove" method="post" data-busy="confirm-busy">
+        {{ ui.csrf() }}
+        <div class="form-actions">
+          <button type="submit" class="danger">Remove issuer</button>
+          <a class="button secondary" href="/admin/issuers/{{ issuer.id }}">Cancel</a>
+          <span id="confirm-busy" class="busy text-small" role="status" hidden>Writing to the blockchain…</span>
+        </div>
+      </form>
+    </div>
+  {% else %}
+    {{ ui.page_header(issuer.name, "Rotate the API key?") }}
+    <div class="card">
+      <p>A new key is generated and the current one stops working immediately. Update every integration that uses it.</p>
+      <form action="/admin/issuers/{{ issuer.id }}/rotate-key" method="post">
+        {{ ui.csrf() }}
+        <div class="form-actions">
+          <button type="submit">Rotate API key</button>
+          <a class="button secondary" href="/admin/issuers/{{ issuer.id }}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  {% endif %}
+{% endblock %}

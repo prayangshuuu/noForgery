@@ -17,6 +17,9 @@ from web3 import Web3
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS = ROOT / "contracts"
 ADMIN_TOKEN = "test-admin-token-" + uuid.uuid4().hex
+PASSWORD = "correct horse battery staple"
+ISSUER_EMAIL = "registrar@test.edu"
+ADMIN_EMAIL = "admin@noforgery.test"
 
 
 def _free_port() -> int:
@@ -154,3 +157,49 @@ def issue(client: TestClient, api_key: str, pdf: bytes | None = None, **fields) 
         headers={"X-API-Key": api_key},
     )
     return {"status_code": r.status_code, "json": r.json()}
+
+
+def add_user(role: str, email: str, issuer_id: int | None = None, password: str = PASSWORD) -> int:
+    """Create a console account with a known password (no forced change) and return its id."""
+    from sqlalchemy.orm import Session
+
+    from app.db import get_engine
+    from app.models import Issuer, Role
+    from app.services import accounts
+
+    with Session(get_engine()) as db:
+        issuer = db.get(Issuer, issuer_id) if issuer_id else None
+        user, _ = accounts.create_user(
+            db,
+            email=email,
+            name=email.split("@")[0].title(),
+            role=Role(role),
+            issuer=issuer,
+            password=password,
+        )
+        return user.id
+
+
+def sign_in(client: TestClient, email: str, password: str = PASSWORD) -> str:
+    """Sign in through the form and return the CSRF token for later requests."""
+    client.get("/")
+    token = client.cookies["nf_csrf"]
+    r = client.post(
+        "/login",
+        data={"email": email, "password": password, "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303, r.text
+    return token
+
+
+@pytest.fixture
+def issuer_session(client: TestClient, issuer: dict) -> str:
+    add_user("issuer", ISSUER_EMAIL, issuer["id"])
+    return sign_in(client, ISSUER_EMAIL)
+
+
+@pytest.fixture
+def admin_session(client: TestClient) -> str:
+    add_user("admin", ADMIN_EMAIL)
+    return sign_in(client, ADMIN_EMAIL)

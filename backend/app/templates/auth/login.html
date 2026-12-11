@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+  <section class="auth" aria-labelledby="login-title">
+    <p class="text-label">Issuer and admin console</p>
+    <h1 id="login-title" class="text-h1">Sign in</h1>
+    <p class="text-secondary">Use the email address and password your noForgery administrator set up for you.</p>
+    {% if notice %}<div class="alert alert-success" role="status"><p>{{ notice }}</p></div>{% endif %}
+    {% if error %}{% include "partials/error.html" %}{% endif %}
+    <form class="card" action="/login" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="username" required
+               value="{{ email or '' }}" {% if not email %}autofocus{% endif %}>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required
+               {% if email %}autofocus{% endif %}>
+      </div>
+      <button type="submit" class="block">Sign in</button>
+    </form>
+    <p class="text-small text-secondary">Forgotten your password? Ask your administrator to reset it.</p>
+  </section>
+{% endblock %}

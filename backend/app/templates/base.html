@@ -22,7 +22,18 @@
         <nav aria-label="Main">
           <ul>
             <li><a href="/">Verify</a></li>
-            <li><a href="/issuer">For issuers</a></li>
+            {% if viewer %}
+              <li><a href="{{ '/admin' if viewer.role == ROLE_ADMIN else '/issuer' }}">Console</a></li>
+              <li><a href="/account/password">Account</a></li>
+              <li>
+                <form class="inline" action="/logout" method="post">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="link">Sign out</button>
+                </form>
+              </li>
+            {% else %}
+              <li><a href="/login">Sign in</a></li>
+            {% endif %}
           </ul>
         </nav>
       </div>

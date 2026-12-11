@@ -1,8 +1,7 @@
-{% extends "base.html" %}
+{% extends "layouts/console.html" %}
+{% import "macros.html" as ui with context %}
 {% block title %}Revoke credential{% endblock %}
-{% block content %}
-  <section class="narrow">
-    <h1>Revoke credential</h1>
-    {% include "issuer/partials/revoke_confirm.html" %}
-  </section>
+{% block console %}
+  {{ ui.page_header("Credentials", "Revoke credential") }}
+  <div class="narrow">{% include "issuer/partials/revoke_confirm.html" %}</div>
 {% endblock %}

@@ -1,0 +1,35 @@
+{% extends "layouts/console.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}Activity{% endblock %}
+{% block console %}
+  {{ ui.page_header("Administration", "Activity", "Sign-ins, account changes, issuer changes and credential actions, newest first.") }}
+  <form class="filters card" action="/admin/activity" method="get">
+    <div class="field grow">
+      <label for="issuer">Issuer</label>
+      <select id="issuer" name="issuer">
+        <option value="">All activity</option>
+        {% for i in issuers %}<option value="{{ i.id }}"{% if issuer_id == i.id %} selected{% endif %}>{{ i.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="secondary">Apply</button>
+  </form>
+  {% if events.items %}
+    <table class="table">
+      <caption class="visually-hidden">Activity log</caption>
+      <thead><tr><th scope="col">When</th><th scope="col">Event</th><th scope="col">By</th><th scope="col">IP address</th></tr></thead>
+      <tbody>
+        {% for e in events.items %}
+          <tr>
+            <td data-label="When"><span class="text-label">{{ e.created_at|when }}</span></td>
+            <td data-label="Event">{{ ACTION_LABELS.get(e.action, e.action) }}<br><span class="text-secondary">{{ e.summary }}</span></td>
+            <td data-label="By">{{ e.actor_label }}</td>
+            <td data-label="IP address"><code>{{ e.ip or "—" }}</code></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {{ ui.pagination(events, "events") }}
+  {% else %}
+    {{ ui.empty("No activity yet", "Events appear here as people sign in and make changes.") }}
+  {% endif %}
+{% endblock %}

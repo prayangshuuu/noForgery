@@ -156,6 +156,10 @@ class Chain:
         fn = self.contract.functions.removeIssuer(Web3.to_checksum_address(address))
         return self._call(admin, fn)["transactionHash"].to_0x_hex()
 
+    def balance(self, address: str) -> int:
+        """Wallet balance in wei."""
+        return self.w3.eth.get_balance(Web3.to_checksum_address(address))
+
     def is_issuer(self, address: str) -> bool:
         role = self.contract.functions.ISSUER_ROLE().call()
         return self.contract.functions.hasRole(role, Web3.to_checksum_address(address)).call()

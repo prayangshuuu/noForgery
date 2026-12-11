@@ -1,0 +1,69 @@
+{% extends "layouts/console.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}Admin overview{% endblock %}
+{% block console %}
+  {% call ui.page_header("Administration", "Overview", "Issuers, credentials and the health of the chain connection.") %}
+    <a class="button" href="/admin/issuers/new">Add issuer</a>
+  {% endcall %}
+
+  <dl class="stats">
+    {{ ui.stat("Active issuers", stats.issuers_active, (stats.issuers_total - stats.issuers_active) ~ " removed") }}
+    {{ ui.stat("Credentials issued", stats.credentials.total, stats.credentials.active ~ " active") }}
+    {{ ui.stat("Revoked", stats.credentials.revoked) }}
+    {{ ui.stat("High-risk overrides", stats.credentials.overridden) }}
+  </dl>
+
+  <div class="columns">
+    <section class="card" aria-labelledby="chain-title">
+      <h2 id="chain-title" class="text-h3">Blockchain</h2>
+      {% if chain.ok %}
+        <p><span class="badge badge-valid">Connected</span></p>
+        <dl class="details">
+          <div><dt>Chain ID</dt><dd>{{ chain.chain_id }}</dd></div>
+          <div><dt>Latest block</dt><dd>{{ "{:,}".format(chain.block) }}</dd></div>
+          <div><dt>Contract</dt><dd><code>{{ chain.contract }}</code></dd></div>
+          {% if chain.admin_address %}
+            <div><dt>Admin wallet</dt><dd><code>{{ chain.admin_address }}</code></dd></div>
+            <div><dt>Admin balance</dt><dd>{{ chain.admin_balance|native }}</dd></div>
+          {% else %}
+            <div><dt>Admin wallet</dt><dd>Not configured. Set NF_ADMIN_PRIVATE_KEY to add issuers.</dd></div>
+          {% endif %}
+        </dl>
+      {% else %}
+        <p><span class="badge badge-revoked">Unreachable</span></p>
+        <p class="text-secondary">The RPC endpoint did not answer. Verification and issuance are unavailable until it does.</p>
+      {% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="activity-title">
+      <div class="card-header">
+        <h2 id="activity-title" class="text-h3">Recent activity</h2>
+        <a class="text-small" href="/admin/activity">View all</a>
+      </div>
+      {% if activity %}
+        <ol class="feed">
+          {% for e in activity %}
+            <li>
+              <p class="text-small">{{ e.summary }}</p>
+              <p class="text-label">{{ e.created_at|when }} · {{ e.actor_label }}</p>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="text-secondary">Nothing has happened yet.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="recent-title">
+    <div class="card-header">
+      <h2 id="recent-title" class="text-h3">Latest credentials</h2>
+      <a class="text-small" href="/admin/credentials">View all</a>
+    </div>
+    {% if recent %}
+      {% include "admin/partials/credentials_table.html" %}
+    {% else %}
+      <p class="text-secondary">No credentials have been issued yet.</p>
+    {% endif %}
+  </section>
+{% endblock %}

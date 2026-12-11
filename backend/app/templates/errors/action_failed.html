@@ -1,0 +1,8 @@
+{% extends "layouts/console.html" %}
+{% block title %}Action not completed{% endblock %}
+{% block console %}
+  <p class="text-label">Not completed</p>
+  <h1 class="text-h1">That didn’t work</h1>
+  {% include "partials/error.html" %}
+  <a class="button secondary" href="{{ back }}">Back</a>
+{% endblock %}

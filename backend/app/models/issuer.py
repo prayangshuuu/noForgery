@@ -10,6 +10,7 @@ from app.db import Base
 
 if TYPE_CHECKING:
     from app.models.credential import Credential
+    from app.models.user import User
 
 
 def utcnow() -> datetime:
@@ -29,3 +30,4 @@ class Issuer(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     credentials: Mapped[list[Credential]] = relationship(back_populates="issuer")
+    users: Mapped[list[User]] = relationship(back_populates="issuer", order_by="User.id")

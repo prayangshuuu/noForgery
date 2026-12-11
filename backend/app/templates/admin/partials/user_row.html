@@ -1,0 +1,18 @@
+{% import "macros.html" as ui with context %}
+<tr>
+  <td data-label="Name">{{ u.name }}<br><span class="text-secondary">{{ u.email }}</span></td>
+  <td data-label="Last sign-in"><span class="text-label">{{ u.last_login_at|when if u.last_login_at else "Never" }}</span></td>
+  <td data-label="Status"><div class="chips">{{ ui.active_status(u.active) }}{% if u.must_change_password and u.active %}<span class="badge badge-not_found">Temporary password</span>{% endif %}</div></td>
+  <td data-label="Actions">
+    <div class="actions">
+      <form class="inline" action="/admin/users/{{ u.id }}/reset-password" method="post">
+        {{ ui.csrf() }}<button type="submit" class="link">Reset password<span class="visually-hidden"> for {{ u.name }}</span></button>
+      </form>
+      {% if viewer and u.id != viewer.id %}
+        <form class="inline" action="/admin/users/{{ u.id }}/{{ 'deactivate' if u.active else 'activate' }}" method="post">
+          {{ ui.csrf() }}<button type="submit" class="link">{{ "Deactivate" if u.active else "Reactivate" }}<span class="visually-hidden"> {{ u.name }}</span></button>
+        </form>
+      {% endif %}
+    </div>
+  </td>
+</tr>

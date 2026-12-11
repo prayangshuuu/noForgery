@@ -1,0 +1,24 @@
+{% extends "layouts/console.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}Issuer added{% endblock %}
+{% block console %}
+  {{ ui.page_header("Issuers", created.issuer.name ~ " is ready", "The wallet is funded and holds the issuer role on-chain.") }}
+  <div class="alert alert-warning" role="note">
+    <p><strong>Copy these now.</strong> They are shown only once and are not stored in readable form.</p>
+  </div>
+  <div class="card secrets">
+    {{ ui.secret("API key", created.api_key, "api-key") }}
+    {% if created.user %}
+      <div class="secret">
+        <p class="text-label">Console sign-in</p>
+        <p><code>{{ created.user.email }}</code></p>
+      </div>
+      {{ ui.secret("Temporary password", created.temporary_password, "temp-password") }}
+      <p class="text-small text-secondary">Share the password over a different channel from the email address. It must be changed at first sign-in.</p>
+    {% endif %}
+  </div>
+  <div class="form-actions">
+    <a class="button" href="/admin/issuers/{{ created.issuer.id }}">Open issuer</a>
+    <a class="button secondary" href="/admin/issuers">All issuers</a>
+  </div>
+{% endblock %}

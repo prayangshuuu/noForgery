@@ -1,18 +1,15 @@
-{% extends "base.html" %}
-{% block title %}Issuer dashboard{% endblock %}
-{% block content %}
-  <div class="dash-header">
-    <h1>{{ issuer.name }}</h1>
-    <form action="/issuer/logout" method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button type="submit" class="secondary">Sign out</button>
-    </form>
-  </div>
-  <p class="hint text-small">Issuer wallet <code>{{ issuer.address }}</code></p>
+{% extends "layouts/console.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}Issuer console{% endblock %}
+{% block console %}
+  {{ ui.page_header("Issuer console", issuer.name, "Issue credentials on-chain and manage the ones you have issued.") }}
 
-  <section aria-labelledby="issue-title">
-    <h2 id="issue-title">Issue a credential</h2>
-    <form id="issue-form" class="card form-grid" action="/issuer/issue" method="post"
+  {% include "issuer/partials/stats.html" %}
+
+  <section class="card" aria-labelledby="issue-title">
+    <h2 id="issue-title" class="text-h3">Issue a credential</h2>
+    <p class="text-small text-secondary">The PDF is checked for signs of tampering, then its SHA-256 hash is anchored on-chain from <code>{{ issuer.address|short }}</code>. The file itself is not stored.</p>
+    <form id="issue-form" class="form-grid" action="/issuer/issue" method="post"
           enctype="multipart/form-data" hx-post="/issuer/issue" hx-encoding="multipart/form-data"
           hx-target="#issue-result" hx-indicator="#issue-busy">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -32,9 +29,9 @@
         <label for="issued_on">Issued on</label>
         <input id="issued_on" name="issued_on" type="date" required>
       </div>
-      <div class="field full">
+      <div class="field full form-actions">
         <button type="submit">Issue on-chain</button>
-        <span id="issue-busy" class="htmx-indicator" role="status">Running forensics and writing to the blockchain…</span>
+        <span id="issue-busy" class="htmx-indicator text-small" role="status">Running forensics and writing to the blockchain…</span>
       </div>
     </form>
     <div id="issue-result" aria-live="polite">
@@ -42,8 +39,11 @@
     </div>
   </section>
 
-  <section aria-labelledby="list-title">
-    <h2 id="list-title">Issued credentials</h2>
+  <section class="card" aria-labelledby="list-title">
+    <div class="card-header">
+      <h2 id="list-title" class="text-h3">Recently issued</h2>
+      <a class="text-small" href="/issuer/credentials">View all</a>
+    </div>
     {% include "issuer/partials/list.html" %}
   </section>
 {% endblock %}

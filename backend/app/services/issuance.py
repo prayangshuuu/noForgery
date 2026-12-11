@@ -4,11 +4,12 @@ import logging
 from datetime import UTC, date, datetime
 from typing import Any
 
+from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Credential, Issuer
-from app.services import ai, crypto
+from app.models import Credential, Issuer, User
+from app.services import ai, audit, crypto
 from app.services.chain import get_chain
 from app.services.forensics import analyse
 from app.services.hashing import sha256_hex
@@ -45,7 +46,10 @@ def issue(
     title: str,
     issued_on: date,
     force: bool = False,
+    actor: User | None = None,
+    request: Request | None = None,
 ) -> Credential:
+    """Anchor a credential. `actor` is the console user; API calls act as the issuer."""
     if not data:
         raise IssuanceError(422, "Empty file")
     hash_ = sha256_hex(data)
@@ -71,6 +75,15 @@ def issue(
         forensics=forensics.to_dict(),
     )
     db.add(cred)
+    note = " with a high-risk override" if cred.forced else ""
+    audit.record(
+        db,
+        "credential.issued",
+        f"Issued {title} for {holder_name}{note}",
+        actor=actor or issuer,
+        issuer=issuer,
+        request=request,
+    )
     db.commit()
     log.info(
         "credential issued issuer=%s hash=%s risk=%s forced=%s",
@@ -82,7 +95,14 @@ def issue(
     return cred
 
 
-def revoke(db: Session, issuer: Issuer, hash_: str) -> Credential:
+def revoke(
+    db: Session,
+    issuer: Issuer,
+    hash_: str,
+    *,
+    actor: User | None = None,
+    request: Request | None = None,
+) -> Credential:
     hash_ = hash_.lower()
     cred = db.scalar(select(Credential).where(Credential.hash == hash_))
     if cred is None:
@@ -93,6 +113,14 @@ def revoke(db: Session, issuer: Issuer, hash_: str) -> Credential:
         raise IssuanceError(409, "Credential already revoked")
     get_chain().revoke(crypto.decrypt(issuer.encrypted_key), hash_)
     cred.revoked_at = datetime.now(UTC)
+    audit.record(
+        db,
+        "credential.revoked",
+        f"Revoked {cred.title} for {cred.holder_name}",
+        actor=actor or issuer,
+        issuer=issuer,
+        request=request,
+    )
     db.commit()
     log.info("credential revoked issuer=%s hash=%s", issuer.id, hash_)
     return cred

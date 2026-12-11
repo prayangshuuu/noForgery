@@ -1,0 +1,52 @@
+{% extends "layouts/console.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}Users{% endblock %}
+{% block console %}
+  {{ ui.page_header("Administration", "Users", "Everyone who can sign in to a console. Issuer users are managed from their issuer’s page.") }}
+  <table class="table">
+    <caption class="visually-hidden">Console users</caption>
+    <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Last sign-in</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+    <tbody>
+      {% for u in users %}
+        <tr>
+          <td data-label="Name">{{ u.name }}<br><span class="text-secondary">{{ u.email }}</span></td>
+          <td data-label="Role">{% if u.role == ROLE_ADMIN %}Admin{% else %}<a href="/admin/issuers/{{ u.issuer_id }}">{{ u.issuer.name }}</a>{% endif %}</td>
+          <td data-label="Last sign-in"><span class="text-label">{{ u.last_login_at|when if u.last_login_at else "Never" }}</span></td>
+          <td data-label="Status"><div class="chips">{{ ui.active_status(u.active) }}{% if u.must_change_password and u.active %}<span class="badge badge-not_found">Temporary password</span>{% endif %}</div></td>
+          <td data-label="Actions">
+            <div class="actions">
+              <form class="inline" action="/admin/users/{{ u.id }}/reset-password" method="post">
+                {{ ui.csrf() }}<button type="submit" class="link">Reset password<span class="visually-hidden"> for {{ u.name }}</span></button>
+              </form>
+              {% if u.id != viewer.id %}
+                <form class="inline" action="/admin/users/{{ u.id }}/{{ 'deactivate' if u.active else 'activate' }}" method="post">
+                  {{ ui.csrf() }}<button type="submit" class="link">{{ "Deactivate" if u.active else "Reactivate" }}<span class="visually-hidden"> {{ u.name }}</span></button>
+                </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <section class="card" aria-labelledby="new-admin-title">
+    <h2 id="new-admin-title" class="text-h3">Add an admin</h2>
+    <p class="text-small text-secondary">Admins manage issuers and users. They receive a temporary password.</p>
+    {% if error %}{% include "partials/error.html" %}{% endif %}
+    <form action="/admin/users" method="post">
+      {{ ui.csrf() }}
+      <div class="form-grid">
+        <div class="field">
+          <label for="admin-name">Full name</label>
+          <input id="admin-name" name="name" type="text" maxlength="200" required value="{{ form.name or '' }}" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="admin-email">Email</label>
+          <input id="admin-email" name="email" type="email" maxlength="254" required value="{{ form.email or '' }}" autocomplete="off">
+        </div>
+      </div>
+      <button type="submit" class="secondary">Add admin</button>
+    </form>
+  </section>
+{% endblock %}

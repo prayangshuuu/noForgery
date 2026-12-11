@@ -9,6 +9,14 @@ Status = Literal["valid", "revoked", "issuer_revoked", "not_found"]
 class IssuerCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     domain: str = Field(default="", max_length=200)
+    contact_name: str = Field(
+        default="", max_length=200, description="Name of the first console user (optional)"
+    )
+    contact_email: str = Field(
+        default="",
+        max_length=254,
+        description="Email of the first console user. A temporary password is returned once.",
+    )
 
 
 class IssuerOut(BaseModel):
@@ -24,6 +32,8 @@ class IssuerOut(BaseModel):
 
 class IssuerCreated(IssuerOut):
     api_key: str
+    contact_email: str | None = None
+    temporary_password: str | None = None
 
 
 class ApiKeyOut(BaseModel):

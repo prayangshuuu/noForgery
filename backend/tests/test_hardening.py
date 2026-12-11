@@ -46,7 +46,9 @@ def test_login_rate_limit(client, monkeypatch):
     c.get("/")
     token = c.cookies["nf_csrf"]
     codes = [
-        c.post("/issuer/login", data={"api_key": "nf_x", "csrf_token": token}).status_code
+        c.post(
+            "/login", data={"email": "x@example.edu", "password": "nope", "csrf_token": token}
+        ).status_code
         for _ in range(3)
     ]
     assert codes == [401, 401, 429]

@@ -1,0 +1,7 @@
+{% import "macros.html" as ui with context %}
+<dl id="issuer-stats" class="stats"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {{ ui.stat("Issued", stats.total) }}
+  {{ ui.stat("Active", stats.active) }}
+  {{ ui.stat("Revoked", stats.revoked) }}
+  {{ ui.stat("Overrides", stats.overridden) }}
+</dl>

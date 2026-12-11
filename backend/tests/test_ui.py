@@ -2,7 +2,7 @@
 
 import re
 
-from tests.conftest import make_pdf
+from tests.conftest import ISSUER_EMAIL, make_pdf
 from tests.pdfs import build_pdf
 
 HX = {"HX-Request": "true"}
@@ -12,17 +12,6 @@ TAMPERED = b"%PDF-1.4\n% ui\n1 0 obj << >> endobj\n%%EOF\nedited %%EOF"
 def csrf(client) -> str:
     client.get("/")
     return client.cookies["nf_csrf"]
-
-
-def login(client, api_key: str) -> str:
-    token = csrf(client)
-    r = client.post(
-        "/issuer/login",
-        data={"api_key": api_key, "csrf_token": token},
-        follow_redirects=False,
-    )
-    assert r.status_code == 303 and r.headers["location"] == "/issuer"
-    return token
 
 
 def ui_issue(client, token: str, pdf: bytes, **extra) -> object:
@@ -71,8 +60,8 @@ def test_hash_form_invalid(client):
     assert r.status_code == 422 and 'role="alert"' in r.text
 
 
-def test_deep_link_valid_credential(client, issuer):
-    token = login(client, issuer["api_key"])
+def test_deep_link_valid_credential(client, issuer_session):
+    token = issuer_session
     pdf = make_pdf()
     r = ui_issue(client, token, pdf)
     h = re.search(r"0x[0-9a-f]{64}", r.text).group()
@@ -111,45 +100,32 @@ def test_file_upload_missing_file(client):
 # ------------------------------------------------------------------ issuer
 
 
-def test_dashboard_requires_login(client):
-    for path in ("/issuer", "/issuer/credentials/0x" + "a" * 64 + "/slip"):
+def test_console_requires_login(client):
+    for path in ("/issuer", "/issuer/credentials", "/issuer/credentials/0x" + "a" * 64 + "/slip"):
         r = client.get(path, follow_redirects=False)
-        assert r.status_code == 303 and r.headers["location"] == "/issuer/login"
+        assert r.status_code == 303 and r.headers["location"].startswith("/login?next=/issuer")
 
 
-def test_login_rejects_bad_key(client):
-    token = csrf(client)
-    r = client.post("/issuer/login", data={"api_key": "nf_bad", "csrf_token": token})
-    assert r.status_code == 401 and "Invalid API key" in r.text
+def test_htmx_request_without_session_redirects_whole_page(client):
+    r = client.get("/issuer/credentials/0x" + "a" * 64 + "/revoke", headers=HX)
+    assert r.status_code == 204 and r.headers["HX-Redirect"].startswith("/login?next=")
 
 
-def test_login_requires_csrf(client, issuer):
-    client.get("/")
-    r = client.post("/issuer/login", data={"api_key": issuer["api_key"]})
-    assert r.status_code == 403
-    r = client.post("/issuer/login", data={"api_key": issuer["api_key"], "csrf_token": "forged"})
-    assert r.status_code == 403
-
-
-def test_session_cookie_flags(client, issuer):
-    token = csrf(client)
-    r = client.post(
-        "/issuer/login",
-        data={"api_key": issuer["api_key"], "csrf_token": token},
-        follow_redirects=False,
-    )
-    cookie = r.headers["set-cookie"].lower()
-    assert "nf_session=" in cookie and "httponly" in cookie and "samesite=strict" in cookie
-
-
-def test_dashboard_issue_list_and_slip(client, issuer):
-    token = login(client, issuer["api_key"])
+def test_issuer_console_pages(client, issuer, issuer_session):
     dash = client.get("/issuer")
-    assert "Test University" in dash.text and 'name="csrf_token"' in dash.text
+    assert dash.status_code == 200 and "Test University" in dash.text
+    assert 'name="csrf_token"' in dash.text and 'aria-current="page"' in dash.text
+    assert client.get("/issuer/credentials").status_code == 200
+    api = client.get("/issuer/api")
+    assert api.status_code == 200 and "X-API-Key" in api.text
 
+
+def test_dashboard_issue_list_and_slip(client, issuer_session):
+    token = issuer_session
     r = ui_issue(client, token, make_pdf(), holder_name="Grace Hopper")
     assert r.status_code == 201 and "Issued." in r.text
     assert 'hx-swap-oob="true"' in r.text and "Grace Hopper" in r.text
+    assert 'id="issuer-stats"' in r.text
     h = re.search(r"0x[0-9a-f]{64}", r.text).group()
 
     slip = client.get(f"/issuer/credentials/{h}/slip")
@@ -158,8 +134,17 @@ def test_dashboard_issue_list_and_slip(client, issuer):
     assert "Grace Hopper" in client.get(f"/issuer/credentials/{h}/slip?holder=true").text
 
 
-def test_issue_requires_csrf(client, issuer):
-    login(client, issuer["api_key"])
+def test_credentials_search_and_filter(client, issuer_session):
+    token = issuer_session
+    ui_issue(client, token, make_pdf(), holder_name="Mary Somerville", title="MSc Astronomy")
+    ui_issue(client, token, make_pdf(), holder_name="Emmy Noether", title="PhD Algebra")
+    found = client.get("/issuer/credentials", params={"q": "noether"})
+    assert "Emmy Noether" in found.text and "Mary Somerville" not in found.text
+    revoked = client.get("/issuer/credentials", params={"status": "revoked"})
+    assert "No credentials match" in revoked.text
+
+
+def test_issue_requires_csrf(client, issuer_session):
     r = client.post(
         "/issuer/issue",
         files={"file": ("c.pdf", make_pdf(), "application/pdf")},
@@ -169,8 +154,8 @@ def test_issue_requires_csrf(client, issuer):
     assert r.status_code == 403
 
 
-def test_issue_high_risk_then_force(client, issuer):
-    token = login(client, issuer["api_key"])
+def test_issue_high_risk_then_force(client, issuer_session):
+    token = issuer_session
     pdf = TAMPERED + b"2"
     r = ui_issue(client, token, pdf)
     assert r.status_code == 422 and "high tampering risk" in r.text.lower()
@@ -179,14 +164,13 @@ def test_issue_high_risk_then_force(client, issuer):
     assert r.status_code == 201 and "high-risk override recorded" in r.text
 
 
-def test_issue_validation_error(client, issuer):
-    token = login(client, issuer["api_key"])
-    r = ui_issue(client, token, make_pdf(), holder_name="")
+def test_issue_validation_error(client, issuer_session):
+    r = ui_issue(client, issuer_session, make_pdf(), holder_name="")
     assert r.status_code == 422 and "required" in r.text
 
 
-def test_revoke_flow(client, issuer):
-    token = login(client, issuer["api_key"])
+def test_revoke_flow(client, issuer_session):
+    token = issuer_session
     h = re.search(r"0x[0-9a-f]{64}", ui_issue(client, token, make_pdf()).text).group()
 
     confirm = client.get(f"/issuer/credentials/{h}/revoke", headers=HX)
@@ -200,15 +184,31 @@ def test_revoke_flow(client, issuer):
     assert "Revoked" in client.get(f"/v/{h}").text
 
 
-def test_rotated_key_ends_session(client, issuer, admin_headers):
-    login(client, issuer["api_key"])
+def test_issuer_cannot_touch_another_issuers_credential(client, issuer, admin_headers):
+    from tests.conftest import add_user, issue, sign_in
+
+    other = client.post(
+        "/api/admin/issuers", json={"name": "Other College"}, headers=admin_headers
+    ).json()
+    h = issue(client, other["api_key"])["json"]["hash"]
+    add_user("issuer", ISSUER_EMAIL, issuer["id"])
+    sign_in(client, ISSUER_EMAIL)
+    assert client.get(f"/issuer/credentials/{h}/slip").status_code == 404
+    assert client.get(f"/issuer/credentials/{h}/revoke", headers=HX).status_code == 404
+
+
+def test_rotating_api_key_from_console(client, issuer, issuer_session):
+    r = client.post("/issuer/api/rotate", headers={"X-CSRF-Token": issuer_session})
+    new_key = re.search(r"nf_[A-Za-z0-9_-]{40,}", r.text).group()
+    assert r.status_code == 200 and new_key != issuer["api_key"]
+    old = client.get("/api/credentials", headers={"X-API-Key": issuer["api_key"]})
+    assert old.status_code == 401
+    assert client.get("/api/credentials", headers={"X-API-Key": new_key}).status_code == 200
+    # The console session is tied to the user, not the API key.
     assert client.get("/issuer", follow_redirects=False).status_code == 200
-    client.post(f"/api/admin/issuers/{issuer['id']}/rotate-key", headers=admin_headers)
-    assert client.get("/issuer", follow_redirects=False).status_code == 303
 
 
-def test_logout(client, issuer):
-    token = login(client, issuer["api_key"])
-    r = client.post("/issuer/logout", data={"csrf_token": token}, follow_redirects=False)
-    assert r.status_code == 303
+def test_removed_issuer_ends_console_sessions(client, issuer, issuer_session, admin_headers):
+    assert client.get("/issuer", follow_redirects=False).status_code == 200
+    client.delete(f"/api/admin/issuers/{issuer['id']}", headers=admin_headers)
     assert client.get("/issuer", follow_redirects=False).status_code == 303

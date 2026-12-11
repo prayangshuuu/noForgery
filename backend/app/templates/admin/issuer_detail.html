@@ -1,0 +1,108 @@
+{% extends "layouts/console.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}{{ issuer.name }}{% endblock %}
+{% block console %}
+  {% call ui.page_header("Issuer", issuer.name, issuer.domain or None) %}
+    {{ ui.active_status(issuer.active, "Active", "Removed") }}
+  {% endcall %}
+  {% if action_error %}{% set error = action_error %}{% include "partials/error.html" %}{% endif %}
+
+  <dl class="stats">
+    {{ ui.stat("Credentials", stats.total, stats.active ~ " active") }}
+    {{ ui.stat("Revoked", stats.revoked) }}
+    {{ ui.stat("Overrides", stats.overridden) }}
+    {{ ui.stat("Last issued", last_issued|when if last_issued else "Never") }}
+  </dl>
+
+  <div class="columns">
+    <section class="card" aria-labelledby="wallet-title">
+      <h2 id="wallet-title" class="text-h3">Wallet</h2>
+      <dl class="details">
+        <div><dt>Address</dt><dd><code>{{ issuer.address }}</code></dd></div>
+        <div><dt>Balance</dt><dd>{{ chain.balance|native if chain else "Unavailable" }}</dd></div>
+        <div><dt>Issuer role on-chain</dt><dd>{% if not chain %}Unavailable{% elif chain.role %}Granted{% else %}Not granted{% endif %}</dd></div>
+        <div><dt>Added</dt><dd>{{ issuer.created_at|when }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="card" aria-labelledby="details-title">
+      <h2 id="details-title" class="text-h3">Details</h2>
+      {% if details_error %}{% set error = details_error %}{% include "partials/error.html" %}{% endif %}
+      <form action="/admin/issuers/{{ issuer.id }}/details" method="post">
+        {{ ui.csrf() }}
+        <div class="field">
+          <label for="name">Name</label>
+          <input id="name" name="name" type="text" maxlength="200" required value="{{ issuer.name }}">
+        </div>
+        <div class="field">
+          <label for="domain">Domain</label>
+          <input id="domain" name="domain" type="text" maxlength="200" value="{{ issuer.domain }}">
+        </div>
+        <button type="submit" class="secondary">Save details</button>
+      </form>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="users-title">
+    <h2 id="users-title" class="text-h3">Console users</h2>
+    {% if issuer.users %}
+      <table class="table">
+        <caption class="visually-hidden">Console users of {{ issuer.name }}</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col">Last sign-in</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+        <tbody>
+          {% for u in issuer.users %}{% include "admin/partials/user_row.html" %}{% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="text-secondary">No one can sign in for this issuer yet.</p>
+    {% endif %}
+    {% if issuer.active %}
+      <form class="subform" action="/admin/issuers/{{ issuer.id }}/users" method="post">
+        {{ ui.csrf() }}
+        <h3 class="text-label">Add a user</h3>
+        {% if user_error %}{% set error = user_error %}{% include "partials/error.html" %}{% endif %}
+        <div class="form-grid">
+          <div class="field">
+            <label for="user-name">Full name</label>
+            <input id="user-name" name="name" type="text" maxlength="200" required value="{{ user_form.name if user_form else '' }}" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="user-email">Email</label>
+            <input id="user-email" name="email" type="email" maxlength="254" required value="{{ user_form.email if user_form else '' }}" autocomplete="off">
+          </div>
+        </div>
+        <button type="submit" class="secondary">Add user</button>
+      </form>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="api-title">
+    <h2 id="api-title" class="text-h3">API access</h2>
+    <p class="text-secondary">Integrations issue and revoke credentials with the <code>X-API-Key</code> header. Rotating the key stops the current one immediately.</p>
+    <a class="button secondary" href="/admin/issuers/{{ issuer.id }}/rotate-key">Rotate API key</a>
+  </section>
+
+  <section class="card" aria-labelledby="recent-title">
+    <div class="card-header">
+      <h2 id="recent-title" class="text-h3">Latest credentials</h2>
+      <a class="text-small" href="/admin/credentials?issuer={{ issuer.id }}">View all</a>
+    </div>
+    {% if recent %}{% include "admin/partials/credentials_table.html" %}
+    {% else %}<p class="text-secondary">This issuer has not issued anything yet.</p>{% endif %}
+  </section>
+
+  <section class="card danger-zone" aria-labelledby="danger-title">
+    <h2 id="danger-title" class="text-h3">{{ "Remove issuer" if issuer.active else "Reinstate issuer" }}</h2>
+    {% if issuer.active %}
+      <p class="text-secondary">Revokes the issuer role on-chain. Every credential this institution issued will verify as “Issuer revoked”, and its users can no longer sign in.</p>
+      <a class="button danger" href="/admin/issuers/{{ issuer.id }}/remove">Remove issuer</a>
+    {% else %}
+      <p class="text-secondary">Grants the issuer role again. Its credentials verify as valid again (except those revoked individually) and its users can sign in.</p>
+      <form action="/admin/issuers/{{ issuer.id }}/reinstate" method="post" data-busy="reinstate-busy">
+        {{ ui.csrf() }}
+        <button type="submit">Reinstate issuer</button>
+        <span id="reinstate-busy" class="busy text-small" role="status" hidden>Writing to the blockchain…</span>
+      </form>
+    {% endif %}
+  </section>
+{% endblock %}

@@ -10,8 +10,9 @@ from app.config import get_settings
 from app.logging_setup import configure_logging
 from app.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
 from app.ratelimit import limiter
-from app.routers import admin, health, issuer, public, ui
+from app.routers import admin, admin_ui, auth_ui, health, issuer, public, ui
 from app.services.chain import ChainError
+from app.web import install as install_web
 
 
 def create_app() -> FastAPI:
@@ -29,7 +30,8 @@ def create_app() -> FastAPI:
     async def chain_error(_: Request, exc: ChainError) -> JSONResponse:
         return JSONResponse({"detail": exc.message, "code": exc.code}, status_code=exc.status)
 
-    for module in (admin, issuer, public, ui, health):
+    install_web(application)
+    for module in (admin, issuer, public, auth_ui, admin_ui, ui, health):
         application.include_router(module.router)
     application.mount(
         "/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static"

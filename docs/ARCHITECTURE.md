@@ -135,6 +135,8 @@ otherwise `valid`.
 ```mermaid
 erDiagram
   ISSUER ||--o{ CREDENTIAL : issues
+  ISSUER ||--o{ USER : "has console users"
+  USER ||--o{ AUDIT_EVENT : performs
   ISSUER {
     int id PK
     string name
@@ -158,6 +160,28 @@ erDiagram
     json forensics
     datetime revoked_at "mirror of chain, display only"
     datetime created_at
+  }
+  USER {
+    int id PK
+    string email UK "lowercase"
+    string name
+    string role "admin | issuer"
+    int issuer_id FK "issuer users only"
+    string password_hash "scrypt"
+    bool must_change_password
+    bool active
+    datetime last_login_at
+    datetime created_at
+  }
+  AUDIT_EVENT {
+    int id PK
+    datetime created_at
+    int actor_id FK "null for API, CLI, anonymous"
+    string actor_label
+    string action "e.g. issuer.created"
+    string summary
+    int issuer_id FK
+    string ip
   }
 ```
 
@@ -199,22 +223,24 @@ error NotOriginalIssuer(); error AlreadyRevoked(bytes32); error Soulbound();
 
 ## 7. API
 
-| Method | Path                                 | Auth                     | Purpose                                                            | Phase |
-| ------ | ------------------------------------ | ------------------------ | ------------------------------------------------------------------ | ----- |
-| POST   | `/api/admin/issuers`                 | Admin token              | Create issuer: wallet, fund, `addIssuer`; returns the API key once | 3     |
-| GET    | `/api/admin/issuers`                 | Admin token              | List issuers                                                       | 3     |
-| DELETE | `/api/admin/issuers/{id}`            | Admin token              | `removeIssuer`, mark inactive                                      | 3     |
-| POST   | `/api/admin/issuers/{id}/rotate-key` | Admin token              | New API key                                                        | 3     |
-| POST   | `/api/credentials`                   | API key                  | Issue (multipart PDF + fields, `force`)                            | 3, 4  |
-| GET    | `/api/credentials`                   | API key                  | List own credentials                                               | 3     |
-| POST   | `/api/credentials/{hash}/revoke`     | API key                  | Revoke own credential                                              | 3     |
-| POST   | `/api/verify`                        | —                        | Verify by upload (`ai` flag)                                       | 3, 4  |
-| GET    | `/api/verify/{hash}`                 | —                        | Verify by hash                                                     | 3     |
-| GET    | `/api/metadata/{hash}`               | —                        | ERC-721 metadata (no holder name)                                  | 3     |
-| GET    | `/api/qr/{hash}.png`                 | —                        | QR code linking to `/v/{hash}`                                     | 3     |
-| GET    | `/`, `/v/{hash}`                     | —                        | Public verify page                                                 | 5     |
-| GET    | `/issuer`, …                         | API key (session cookie) | Issuer dashboard                                                   | 5     |
-| GET    | `/health`                            | —                        | DB and RPC liveness                                                | 6     |
+| Method | Path                                 | Auth                | Purpose                                                            | Phase |
+| ------ | ------------------------------------ | ------------------- | ------------------------------------------------------------------ | ----- |
+| POST   | `/api/admin/issuers`                 | Admin token         | Create issuer: wallet, fund, `addIssuer`; returns the API key once | 3     |
+| GET    | `/api/admin/issuers`                 | Admin token         | List issuers                                                       | 3     |
+| DELETE | `/api/admin/issuers/{id}`            | Admin token         | `removeIssuer`, mark inactive                                      | 3     |
+| POST   | `/api/admin/issuers/{id}/rotate-key` | Admin token         | New API key                                                        | 3     |
+| POST   | `/api/credentials`                   | API key             | Issue (multipart PDF + fields, `force`)                            | 3, 4  |
+| GET    | `/api/credentials`                   | API key             | List own credentials                                               | 3     |
+| POST   | `/api/credentials/{hash}/revoke`     | API key             | Revoke own credential                                              | 3     |
+| POST   | `/api/verify`                        | —                   | Verify by upload (`ai` flag)                                       | 3, 4  |
+| GET    | `/api/verify/{hash}`                 | —                   | Verify by hash                                                     | 3     |
+| GET    | `/api/metadata/{hash}`               | —                   | ERC-721 metadata (no holder name)                                  | 3     |
+| GET    | `/api/qr/{hash}.png`                 | —                   | QR code linking to `/v/{hash}`                                     | 3     |
+| GET    | `/`, `/v/{hash}`                     | —                   | Public verify page                                                 | 5     |
+| GET    | `/login`, `/account/password`        | — / session         | Email and password sign-in, password change                        | 5     |
+| GET    | `/issuer`, …                         | Issuer user session | Issuer console: issue, search, revoke, slips, API key              | 5     |
+| GET    | `/admin`, …                          | Admin user session  | Admin console: issuers, users, credentials, activity               | 5     |
+| GET    | `/health`                            | —                   | DB and RPC liveness                                                | 6     |
 
 Full request and response shapes live in `docs/API.md`.
 
@@ -233,7 +259,7 @@ Full request and response shapes live in `docs/API.md`.
 | `NF_ISSUER_FUND_WEI`                                                | backend   | `1000000000000000000`                  | Funding per new issuer wallet                                                |
 | `NF_PUBLIC_BASE_URL`                                                | backend   | `http://localhost:8000`                | Used in QR codes and verify URLs                                             |
 | `NF_EXPLORER_URL`                                                   | backend   | empty                                  | Block explorer base (e.g. `https://amoy.polygonscan.com`); empty hides links |
-| `NF_SESSION_MAX_AGE`                                                | backend   | `28800`                                | Issuer web session lifetime (seconds)                                        |
+| `NF_SESSION_MAX_AGE`                                                | backend   | `28800`                                | Console session lifetime (seconds)                                           |
 | `NF_OLLAMA_URL`                                                     | backend   | empty (AI disabled)                    | e.g. `http://ollama:11434`                                                   |
 | `NF_FORENSICS_EDIT_TOOLS`                                           | backend   | photoshop, pdfescape, sejda, …         | Comma-separated Producer/Creator substrings flagged as editing tools         |
 | `NF_OLLAMA_MODEL`                                                   | backend   | `gemma2:9b`                            |                                                                              |
